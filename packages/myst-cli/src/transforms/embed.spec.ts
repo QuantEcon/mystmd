@@ -30,10 +30,12 @@ function cell(
       },
       {
         type: 'outputs',
+        identifier: `${identifier}-outputs`,
         visibility: visibility.outputs ?? 'show',
         children: [
           {
             type: 'output',
+            identifier: `${identifier}-outputs-0`,
             jupyter_data: {
               output_type: 'display_data',
               metadata: {},
@@ -46,6 +48,17 @@ function cell(
   };
 }
 
+/** A single-page resolver that finds every target in `filePath` */
+function resolverFor(filePath: string) {
+  return {
+    vfile: new VFile(),
+    resolveStateProvider: () => ({
+      filePath,
+      getFileTarget: () => undefined,
+    }),
+  } as unknown as IReferenceStateResolver;
+}
+
 /**
  * Embed `label` from a notebook into a page, on a single page, and return the
  * embedded nodes, the notebook and the session
@@ -54,16 +67,18 @@ async function embed(source: GenericNode[], embedNode: GenericNode) {
   const session = new Session();
   const notebook = { type: 'root', children: source } as GenericParent;
   castSession(session).$setMdast('notebook.ipynb', { post: { mdast: notebook } } as any);
-  const state = {
-    vfile: new VFile(),
-    resolveStateProvider: () => ({
-      filePath: 'notebook.ipynb',
-      getFileTarget: () => undefined,
-    }),
-  } as unknown as IReferenceStateResolver;
   const page = { type: 'root', children: [embedNode] } as GenericParent;
-  await embedTransform(session, page, 'page.md', [], state);
+  await embedTransform(session, page, 'page.md', [], resolverFor('notebook.ipynb'));
   return { page, notebook, cache: castSession(session).$outputs };
+}
+
+/** Run the embeds of a page whose targets are on the page itself */
+async function embedOnPage(children: GenericNode[]) {
+  const session = new Session();
+  const page = { type: 'root', children } as GenericParent;
+  castSession(session).$setMdast('page.md', { post: { mdast: page } } as any);
+  await embedTransform(session, page, 'page.md', [], resolverFor('page.md'));
+  return { page, cache: castSession(session).$outputs };
 }
 
 function outputsOf(tree: GenericNode) {
@@ -137,5 +152,46 @@ describe('embedTransform', () => {
     );
     expect(outputsOf(page).map((outputs) => outputs.visibility)).toEqual(['remove', 'hide']);
     expect(Object.keys(cache)).toEqual([]);
+  });
+
+  it('shows a removed output embedded by its own identifier, minified to be written', async () => {
+    const { page, notebook, cache } = await embed([cell('my-cell', { outputs: 'remove' })], {
+      type: 'embed',
+      source: { label: 'my-cell-outputs-0' },
+    });
+    const [output] = selectAll('output', page) as GenericNode[];
+    const { hash } = output.jupyter_data.data['image/png'];
+    expect(hash).toBeTruthy();
+    expect(cache[hash]).toBeDefined();
+    const [source] = selectAll('output', notebook) as GenericNode[];
+    expect(source.jupyter_data.data['image/png']).toBe(IMAGE);
+  });
+
+  it('leaves a shown output embedded by its own identifier as it is', async () => {
+    const { page, cache } = await embed([cell('my-cell')], {
+      type: 'embed',
+      source: { label: 'my-cell-outputs-0' },
+    });
+    const [output] = selectAll('output', page) as GenericNode[];
+    expect(output.jupyter_data.data['image/png']).toBe(IMAGE);
+    expect(Object.keys(cache)).toEqual([]);
+  });
+
+  it('fills in an embed before a later embed on the page copies it', async () => {
+    const { page } = await embedOnPage([
+      cell('my-cell', { outputs: 'remove' }),
+      {
+        type: 'container',
+        kind: 'figure',
+        identifier: 'my-figure',
+        label: 'my-figure',
+        children: [{ type: 'embed', source: { label: 'my-cell' }, 'remove-input': true }],
+      },
+      { type: 'embed', source: { label: 'my-figure' } },
+    ]);
+    const later = page.children[2];
+    const [outputs] = outputsOf(later);
+    expect(outputs.visibility).toBe('show');
+    expect(outputs.children?.[0].jupyter_data.data['image/png'].hash).toBeTruthy();
   });
 });

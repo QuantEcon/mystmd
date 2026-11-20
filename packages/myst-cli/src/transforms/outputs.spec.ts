@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { reduceOutputs, stringIsMatplotlibOutput } from './outputs';
+import { VFile } from 'vfile';
+import { selectAll } from 'unist-util-select';
+import type { GenericParent } from 'myst-common';
+import { reduceOutputs, stringIsMatplotlibOutput, transformFilterOutputStreams } from './outputs';
 import { Session } from '../session/session';
 
 describe('reduceOutputs', () => {
@@ -297,5 +300,51 @@ describe('reduceOutputs', () => {
     ['Not matplotlib', false],
   ])('%s', (string, bool) => {
     expect(stringIsMatplotlibOutput(string)).toBe(bool);
+  });
+});
+
+describe('transformFilterOutputStreams', () => {
+  const LINE = '[<matplotlib.lines.Line2D at 0x7f8b2c3d4e50>]';
+  function cellWithResult(text: unknown): GenericParent {
+    return {
+      type: 'root',
+      children: [
+        {
+          type: 'block',
+          children: [
+            {
+              type: 'outputs',
+              children: [
+                {
+                  type: 'output',
+                  jupyter_data: {
+                    output_type: 'execute_result',
+                    execution_count: 1,
+                    metadata: {},
+                    data: { 'text/plain': text },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+  }
+  // A shown output has been minified; a removed one has not, so it may hold a
+  // string or a list of lines
+  it.each([
+    ['minified', { content_type: 'text/plain', content: LINE }],
+    ['a string', LINE],
+    ['a list of lines', [LINE]],
+  ])('removes a matplotlib string held as %s', (_, text) => {
+    const mdast = cellWithResult(text);
+    transformFilterOutputStreams(mdast, new VFile());
+    expect(selectAll('output', mdast)).toEqual([]);
+  });
+  it('keeps other text', () => {
+    const mdast = cellWithResult('Not matplotlib');
+    transformFilterOutputStreams(mdast, new VFile());
+    expect(selectAll('output', mdast).length).toBe(1);
   });
 });

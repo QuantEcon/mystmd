@@ -153,7 +153,11 @@ export function transformFilterOutputStreams(
           Object.keys(data.data).length === 1 &&
           data.data['text/plain']
         ) {
-          const content = data.data['text/plain'].content;
+          // A removed output is not minified (see transformOutputsToCache), so
+          // its text may still be a string or a list of lines
+          const text = data.data['text/plain'];
+          const content =
+            typeof text === 'string' || Array.isArray(text) ? ensureString(text) : text.content;
           if (!stringIsMatplotlibOutput(content)) return false;
           const doRemove = mpl.includes('remove');
           const doWarn = mpl.includes('warn');
