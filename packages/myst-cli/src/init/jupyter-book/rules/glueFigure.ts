@@ -14,7 +14,7 @@ function escapeRegExp(text: string) {
  */
 function glueCall(key: string) {
   return new RegExp(
-    `^\\s*glue\\(\\s*(['"])${escapeRegExp(key)}\\1\\s*,\\s*([^,()]+?)\\s*(?:,\\s*(.*?))?\\s*\\)\\s*$`,
+    `^\\s*glue\\s*\\(\\s*(['"])${escapeRegExp(key)}\\1\\s*,\\s*([^,()]+?)\\s*(?:,\\s*(.*?))?\\s*\\)\\s*$`,
   );
 }
 
@@ -35,7 +35,7 @@ function glueDisplay(rest: string | undefined): GlueDisplay {
 }
 
 /** A glue call that hides its output */
-const HIDDEN_GLUE_CALL = /^\s*glue\(.*\bdisplay\s*=\s*False\s*\)\s*$/;
+const HIDDEN_GLUE_CALL = /\bglue\s*\(.*\bdisplay\s*=\s*False\s*\)\s*$/;
 
 const REMOVE_OUTPUT = 'remove-output';
 
@@ -65,11 +65,41 @@ function mayProduceOtherOutput(lines: string[], call: number): boolean {
   return !(STATEMENT.test(text) || ASSIGNMENT.test(text) || text.endsWith(';'));
 }
 
-const ANY_GLUE_CALL = /^\s*glue\(/;
+/** Whether a line of code calls glue anywhere, as `glue (…)` or `if f: glue(…)` */
+function callsGlue(line: string): boolean {
+  return !/^\s*#/.test(line) && /\bglue\s*\(/.test(line);
+}
 
-/** The `:label:` of a code cell, as an option line or a `label:` key */
+/** Whether a line of code assigns to `name`, as `fig = …` or `fig, ax = …` */
+function assignsTo(line: string, name: string): boolean {
+  const target = /^\s*([\w\s.,()[\]]+?)\s*=(?!=)/.exec(line)?.[1];
+  // A call is not a target: `plot(fig, color=…)`
+  if (!target || /\w\s*\(/.test(target)) return false;
+  return new RegExp(`(?:^|[^\\w.])${escapeRegExp(name)}(?![\\w(.])`).test(target);
+}
+
+/**
+ * Why removing a cell's glue call would leave the figure out of the cell's
+ * output, if it would
+ *
+ * Jupyter shows a figure made in a cell, and not closed, as the cell's
+ * output; a figure made in an earlier cell is only shown by the glue call.
+ */
+function figureNotShown(body: string[], call: number, value: string): string | undefined {
+  if (!/^\w+$/.test(value) || !body.slice(0, call).some((line) => assignsTo(line, value))) {
+    return `${value} is not a figure made in this cell, so the cell's output would not show it`;
+  }
+  if (body.some((line) => !/^\s*#/.test(line) && /\.close\s*\(/.test(line))) {
+    return `the cell closes a figure, so its output would not show it`;
+  }
+  return undefined;
+}
+
+/** The `:label:` of a code cell, or its alias `:name:`, as an option line or a key */
 function cellLabel(lines: string[], block: Block): string | undefined {
-  const entry = optionEntries(lines, block).find((item) => !item.nested && item.key === 'label');
+  const entries = optionEntries(lines, block).filter((item) => !item.nested);
+  const entry =
+    entries.find((item) => item.key === 'label') ?? entries.find((item) => item.key === 'name');
   return entry?.value.replace(/^(['"])(.*)\1$/, '$2');
 }
 
@@ -181,7 +211,8 @@ export const glueFigure: UpgradeRule = {
     const figures = api.doc.blocks.filter((block) => block.name === 'glue:figure');
     if (!figures.length) return;
     const cells = codeCells(api.doc.blocks);
-    const labels = new Set(api.context.labels ?? []);
+    // Labels match case-insensitively, as mystmd matches them
+    const labels = new Set((api.context.labels ?? []).map((label) => label.toLowerCase()));
     // Every other use of a glue key on the page: roles and other glue directives
     const otherUses = new Map<string, number>();
     proseSegments(lines, api.doc).forEach((segment) => {
@@ -231,7 +262,13 @@ export const glueFigure: UpgradeRule = {
         return;
       }
       const [{ cell, line }] = calls;
-      const display = glueDisplay(pattern.exec(lines[line])![3]);
+      const [, , value, rest] = pattern.exec(lines[line])!;
+      // An indented call is inside a block of code, which deleting it could leave empty
+      if (/^\s*/.exec(lines[line])![0].length > cell.indent.length) {
+        api.fail(line, `glue("${key}", …) is indented, inside a block of code; rewrite it by hand`);
+        return;
+      }
+      const display = glueDisplay(rest);
       if ('error' in display) {
         api.fail(line, `glue("${key}", …): ${display.error}; rewrite it by hand`);
         return;
@@ -241,13 +278,17 @@ export const glueFigure: UpgradeRule = {
         return;
       }
       const body = blockBody(lines, cell);
+      const notShown = figureNotShown(body, line - cell.bodyStart, value);
+      if (notShown) {
+        api.fail(line, `glue("${key}", ${value}): ${notShown}; rewrite it by hand`);
+        return;
+      }
       if (!display.display) {
         // remove-output would also hide what another glue call in the cell displays
         const shown = body
           .map((text, offset) => ({ text, index: cell.bodyStart + offset }))
           .filter(
-            ({ text, index }) =>
-              index !== line && ANY_GLUE_CALL.test(text) && !HIDDEN_GLUE_CALL.test(text),
+            ({ text, index }) => index !== line && callsGlue(text) && !HIDDEN_GLUE_CALL.test(text),
           );
         if (shown.length) {
           shown.forEach(({ index }) => {
@@ -261,10 +302,11 @@ export const glueFigure: UpgradeRule = {
       }
       const existing = cellLabel(lines, cell);
       const label = existing ?? `glue-${key.replace(/[^\w-]/g, '-')}`;
-      if (!existing && labels.has(label)) {
+      if (!existing && labels.has(label.toLowerCase())) {
         api.fail(block.open, `{glue:figure} ${key}: the label ${label} is already taken`);
         return;
       }
+      labels.add(label.toLowerCase());
       editCell(lines, cell, api, {
         label: existing ? undefined : label,
         tag: display.display ? undefined : REMOVE_OUTPUT,
@@ -286,7 +328,7 @@ export const glueFigure: UpgradeRule = {
     // The import goes once nothing on the page calls glue
     const remaining = cells.some((cell) =>
       blockBody(lines, cell).some(
-        (line, offset) => !removed.has(cell.bodyStart + offset) && ANY_GLUE_CALL.test(line),
+        (line, offset) => !removed.has(cell.bodyStart + offset) && callsGlue(line),
       ),
     );
     if (remaining) return;

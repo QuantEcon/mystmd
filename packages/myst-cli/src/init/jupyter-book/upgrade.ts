@@ -148,16 +148,61 @@ export type UpgradeOptions = {
 };
 
 /**
+ * Log what an upgrade does: the changes per rule, a summary, and every skip,
+ * note and notice; the failures are left to the error that stops the upgrade
+ */
+export function logUpgradeReport(session: ISession, report: UpgradeReport) {
+  const summary = upgradeSummary(report);
+  Object.entries(summary.rules)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .forEach(([rule, count]) => {
+      session.log.info(`${chalk.blue(rule)}: ${count} change(s)`);
+    });
+  session.log.info(
+    `${summary.changes} change(s) in ${summary.files} file(s), ` +
+      `${summary.skips} skipped, ${summary.failures} failure(s)`,
+  );
+  if (report.skips.length) {
+    session.log.info(chalk.dim(formatUpgradeIssues(report.skips)));
+  }
+  const notes = report.changes
+    .filter((change) => change.note)
+    .map((change) => ({ ...change, message: change.note! }));
+  if (notes.length) {
+    session.log.warn(formatUpgradeIssues(notes));
+  }
+  if (report.notices.length) {
+    session.log.warn(formatUpgradeIssues(report.notices));
+  }
+}
+
+/**
+ * The counts of an upgrade report, with the changes per rule
+ */
+function upgradeSummary(report: UpgradeReport) {
+  const rules: Record<string, number> = {};
+  report.changes.forEach((change) => {
+    rules[change.rule] = (rules[change.rule] ?? 0) + 1;
+  });
+  return {
+    files: new Set(report.changes.map((change) => change.file ?? '')).size,
+    changes: report.changes.length,
+    failures: report.failures.length,
+    skips: report.skips.length,
+    notices: report.notices.length,
+    rules,
+  };
+}
+
+/**
  * The JSON report of an upgrade
  */
 export function upgradeReportJSON(
   report: UpgradeReport,
   opts: { mode: 'full' | 'syntax-only'; dryRun: boolean },
 ) {
-  const rules: Record<string, number> = {};
   const files: Record<string, UpgradeReport['changes']> = {};
   report.changes.forEach((change) => {
-    rules[change.rule] = (rules[change.rule] ?? 0) + 1;
     const path = change.file ?? '';
     files[path] = files[path] ?? [];
     files[path].push(change);
@@ -165,14 +210,7 @@ export function upgradeReportJSON(
   return {
     mode: opts.mode,
     dryRun: opts.dryRun,
-    summary: {
-      files: Object.keys(files).length,
-      changes: report.changes.length,
-      failures: report.failures.length,
-      skips: report.skips.length,
-      notices: report.notices.length,
-      rules,
-    },
+    summary: upgradeSummary(report),
     files: Object.entries(files).map(([path, changes]) => ({
       path,
       changes: changes.map(({ rule, cell, line, before, after, note }) => ({
@@ -238,32 +276,12 @@ export async function upgrade(session: ISession, opts: UpgradeOptions = {}) {
     write = () => writeProjectSyntaxUpgrade(session, plan, { backup });
   }
 
-  const json = upgradeReportJSON(report, {
-    mode: full ? 'full' : 'syntax-only',
-    dryRun: !!opts.dryRun,
-  });
-  Object.entries(json.summary.rules)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .forEach(([rule, count]) => {
-      session.log.info(`${chalk.blue(rule)}: ${count} change(s)`);
-    });
-  session.log.info(
-    `${json.summary.changes} change(s) in ${json.summary.files} file(s), ` +
-      `${json.summary.skips} skipped, ${json.summary.failures} failure(s)`,
-  );
-  if (report.skips.length) {
-    session.log.info(chalk.dim(formatUpgradeIssues(report.skips)));
-  }
-  const notes = report.changes
-    .filter((change) => change.note)
-    .map((change) => ({ ...change, message: change.note! }));
-  if (notes.length) {
-    session.log.warn(formatUpgradeIssues(notes));
-  }
-  if (report.notices.length) {
-    session.log.warn(formatUpgradeIssues(report.notices));
-  }
+  logUpgradeReport(session, report);
   if (opts.report) {
+    const json = upgradeReportJSON(report, {
+      mode: full ? 'full' : 'syntax-only',
+      dryRun: !!opts.dryRun,
+    });
     await fs.writeFile(opts.report, `${JSON.stringify(json, null, 2)}\n`);
     session.log.info(`Wrote the upgrade report to ${chalk.blue(opts.report)}`);
   }

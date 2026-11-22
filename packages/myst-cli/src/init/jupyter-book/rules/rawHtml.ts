@@ -1,4 +1,4 @@
-import { blockBody } from '../blocks.js';
+import { blockBody, blockEnd } from '../blocks.js';
 import type { UpgradeRule } from '../rule.js';
 import { excerpt } from '../rule.js';
 import { isNotebookHeader } from './notebookHeader.js';
@@ -27,7 +27,8 @@ export const rawHtml: UpgradeRule = {
         if (isNotebookHeader(body)) return;
         const format = block.argument.trim();
         const html = body.join('\n').trim();
-        const before = excerpt(lines.slice(block.open, block.close + 1));
+        const end = blockEnd(block);
+        const before = excerpt(lines.slice(block.open, end));
         if (format === 'html' && IFRAME.test(html)) {
           const src = SRC.exec(html);
           if (!src) {
@@ -41,7 +42,7 @@ export const rawHtml: UpgradeRule = {
             `${block.indent}${block.marker}`,
           ];
           api.change(block.open, before, excerpt(replacement));
-          api.replace(block.open, block.close + 1, replacement);
+          api.replace(block.open, end, replacement);
           return;
         }
         if (format === 'html' && TABLE.test(html)) {
@@ -54,9 +55,9 @@ export const rawHtml: UpgradeRule = {
           }
           const tableLines = [...replacement];
           if (block.open > 0 && lines[block.open - 1].trim()) replacement.unshift('');
-          if (block.close + 1 < lines.length && lines[block.close + 1].trim()) replacement.push('');
+          if (end < lines.length && lines[end].trim()) replacement.push('');
           api.change(block.open, before, excerpt(tableLines));
-          api.replace(block.open, block.close + 1, replacement);
+          api.replace(block.open, end, replacement);
           return;
         }
         api.fail(

@@ -34,13 +34,24 @@ export const mystnbFigure: UpgradeRule = {
         let end = index + 1;
         while (end < entries.length && entries[end].nested) end++;
         const subtree = entries.slice(index, end).map(({ line }) => lines[line]);
-        let mystnb: unknown;
+        let loaded: Record<string, unknown> | undefined;
         try {
-          mystnb = (yaml.load(subtree.join('\n')) as Record<string, unknown>)?.mystnb;
+          loaded = yaml.load(subtree.join('\n')) as Record<string, unknown>;
         } catch (error) {
           api.fail(entry.line, `mystnb metadata is not valid YAML: ${(error as Error).message}`);
           return;
         }
+        // A key the option scan did not see as its own, such as a quoted one,
+        // would be deleted with the mystnb lines
+        const others = Object.keys(loaded ?? {}).filter((key) => key !== 'mystnb');
+        if (others.length) {
+          api.fail(
+            entry.line,
+            `the option ${others.join(', ')} follows mystnb: rewrite it by hand`,
+          );
+          return;
+        }
+        const mystnb = loaded?.mystnb;
         if (!mystnb || typeof mystnb !== 'object' || Array.isArray(mystnb)) {
           api.fail(entry.line, `mystnb metadata is not a mapping: rewrite it by hand`);
           return;
@@ -77,9 +88,13 @@ export const mystnbFigure: UpgradeRule = {
         }
         if (pending.length || unknown.length) return;
         const existing = entries.filter((item) => !item.nested).map((item) => item.key);
-        const clash = (['label', 'caption'] as const).filter(
-          (key) => values[key] !== undefined && existing.includes(key),
-        );
+        // `name` is an alias of `label`
+        const clash = [
+          ...(values.label !== undefined
+            ? existing.filter((key) => key === 'label' || key === 'name')
+            : []),
+          ...(values.caption !== undefined && existing.includes('caption') ? ['caption'] : []),
+        ];
         if (clash.length) {
           api.fail(entry.line, `the cell already has ${clash.join(' and ')}: rewrite it by hand`);
           return;

@@ -100,4 +100,47 @@ describe('upgradeContent', () => {
       { rule: 'admonition-case', line: 8 },
     ]);
   });
+  // Not a case in syntax.yml: upgrading the result again would need the
+  // project's labels collected again, with the label the first figure added
+  test('takes the label made for a glued figure, for the figures after it', async () => {
+    const source = [
+      '```{code-cell} ipython3',
+      'fig = plt.figure()',
+      'glue("a.b", fig)',
+      '```',
+      '',
+      '```{code-cell} ipython3',
+      'fig = plt.figure()',
+      'glue("a-b", fig)',
+      '```',
+      '',
+      '```{glue:figure} a.b',
+      '```',
+      '',
+      '```{glue:figure} a-b',
+      '```',
+    ];
+    const report = createUpgradeReport();
+    const result = await upgradeContent([...source], { context: { path: 'page.md' }, report });
+    expect(result?.slice(0, 4)).toEqual([
+      '```{code-cell} ipython3',
+      ':label: glue-a-b',
+      'fig = plt.figure()',
+      '```',
+    ]);
+    expect(result?.slice(-5)).toEqual([
+      '```{figure} #glue-a-b',
+      '```',
+      '',
+      '```{glue:figure} a-b',
+      '```',
+    ]);
+    expect(report.failures).toMatchObject([
+      {
+        line: 14,
+        rule: 'glue-figure',
+        message: expect.stringContaining('glue-a-b is already taken'),
+      },
+    ]);
+  });
 });

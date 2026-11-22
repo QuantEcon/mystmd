@@ -60,6 +60,19 @@ describe('myst init on a legacy Jupyter Book', () => {
     expect(listFiles(dir)).toEqual(before);
     expect(fs.existsSync(path.join(dir, '.gitignore'))).toBe(false);
   });
+
+  it('logs the notes of an upgrade that succeeds', async () => {
+    fs.writeFileSync(
+      path.join(dir, 'intro.md'),
+      '# Intro\n\n```{code-cell} ipython3\nfig = plt.figure()\nglue("a", fig, display=False)\nplt.show()\n```\n\n```{glue:figure} a\n```\n',
+    );
+    const session = new Session();
+    const warn = vi.spyOn(session.log, 'warn');
+    // With an option, init returns once it has written, rather than exiting
+    await init(session, { project: true });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('may produce output'));
+    expect(fs.readFileSync(path.join(dir, 'intro.md'), 'utf-8')).toContain('```{figure} #glue-a');
+  });
 });
 
 describe('myst upgrade', () => {
