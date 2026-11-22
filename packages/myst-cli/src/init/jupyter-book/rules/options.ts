@@ -28,7 +28,8 @@ export function optionEntries(lines: string[], block: Block) {
         entries.push({ line: k, value: line.trim(), nested: true });
       }
     } else {
-      const match = /^\s*:([\w-]+):(?:\s+(.*?))?\s*$/.exec(line);
+      // mystmd needs no space after the option's colon (`:hide-output:true`)
+      const match = /^\s*:([\w-]+):\s*(.*?)\s*$/.exec(line);
       entries.push({ line: k, key: match?.[1], value: match?.[2] ?? '', nested: false });
     }
   }

@@ -10,12 +10,15 @@
  * character that is at least as long. The bodies of directives are scanned
  * recursively, except for directives whose body is a listing rather than
  * content (a code cell, a code block, a raw block, maths), which are treated
- * as code, as an unnamed fence is.
+ * as code, as an unnamed fence is. A listing left open runs to the end of its
+ * container, as markdown-it closes it.
  */
 
 const FENCE_OPEN = /^(\s*)(`{3,}|:{3,}|~{3,})\s*(?:\{([^}\s]+)\})?\s*(.*?)\s*$/;
 
 const closingFence = (marker: string) => new RegExp(`^\\s*\\${marker[0]}{${marker.length},}\\s*$`);
+
+const HTML_COMMENT_OPEN = /^\s*<!--/;
 
 /** Directives whose body is a listing, not Markdown content */
 export const LISTING_DIRECTIVES = new Set([
@@ -42,8 +45,10 @@ export type Block = {
   marker: string;
   /** 0-based index of the opening fence line */
   open: number;
-  /** 0-based index of the closing fence line */
+  /** 0-based index of the closing fence line, or the end of the container for a listing left open */
   close: number;
+  /** Whether a closing fence ends the block; only a listing is left open */
+  closed: boolean;
   /** Lines `[start, end)` of the option block; `yaml` when it is a `---` block (delimiters included) */
   options: { start: number; end: number; yaml: boolean };
   /** 0-based index of the first body line */
@@ -54,9 +59,9 @@ export type Block = {
 };
 
 export type ScannedDocument = {
-  /** Every terminated block, outermost first, in document order */
+  /** Every block, outermost first, in document order: a closed one, or a listing left open */
   blocks: Block[];
-  /** Lines that are not Markdown prose: frontmatter, listing bodies, comments */
+  /** Lines that are not Markdown prose: frontmatter, listing bodies, MyST and HTML comments */
   code: boolean[];
   /** Lines that open or close a block */
   fence: boolean[];
@@ -101,16 +106,12 @@ function scanRange(
     const close = closingFence(marker);
     let end = i + 1;
     while (end < to && !close.test(lines[end])) end += 1;
+    const closed = end < to;
     const isDirective = name !== undefined;
     // An unnamed colon fence is a container, not code
     const listing = isDirective ? LISTING_DIRECTIVES.has(name) : marker[0] !== ':';
-    if (end >= to) {
-      // Unterminated: a code fence runs to the end of its container, anything else is not a block
-      if (listing) {
-        for (let k = i + 1; k < to; k++) doc.code[k] = true;
-        doc.fence[i] = true;
-        return;
-      }
+    // Left open, a listing runs to the end of its container; anything else is not a block
+    if (!closed && !listing) {
       i += 1;
       continue;
     }
@@ -125,6 +126,7 @@ function scanRange(
       marker,
       open: i,
       close: end,
+      closed,
       options,
       bodyStart: options.end,
       listing,
@@ -132,7 +134,7 @@ function scanRange(
     };
     doc.blocks.push(block);
     doc.fence[i] = true;
-    doc.fence[end] = true;
+    if (closed) doc.fence[end] = true;
     if (listing) {
       for (let k = i + 1; k < end; k++) doc.code[k] = true;
     } else {
@@ -163,11 +165,31 @@ export function scanDocument(lines: string[]): ScannedDocument {
     }
   }
   scanRange(lines, doc.frontmatterEnd, lines.length, undefined, doc);
-  // MyST comments are not prose either
+  // MyST comments are not prose either, nor is an HTML comment that opens a
+  // line: it runs to the end of the line holding its `-->`, as an HTML block does
+  let comment = false;
   lines.forEach((line, index) => {
-    if (!doc.code[index] && /^\s*%/.test(line)) doc.code[index] = true;
+    if (doc.code[index]) return;
+    if (!comment && /^\s*%/.test(line)) {
+      doc.code[index] = true;
+      return;
+    }
+    const open = comment ? 0 : HTML_COMMENT_OPEN.exec(line)?.[0].length;
+    if (open === undefined) return;
+    doc.code[index] = true;
+    comment = !line.includes('-->', open);
   });
   return doc;
+}
+
+/**
+ * The end of an inline HTML comment that starts at `i`, one past its `-->`,
+ * or `-1` when no closed comment starts there
+ */
+function htmlCommentEnd(text: string, i: number): number {
+  if (!text.startsWith('<!--', i)) return -1;
+  const close = text.indexOf('-->', i + 4);
+  return close < 0 ? -1 : close + 3;
 }
 
 /**
@@ -175,6 +197,14 @@ export function scanDocument(lines: string[]): ScannedDocument {
  */
 export function blockBody(lines: string[], block: Block): string[] {
   return lines.slice(block.bodyStart, block.close);
+}
+
+/**
+ * One past the last line of a block: past its closing fence, or at the end
+ * of its container for a listing left open
+ */
+export function blockEnd(block: Block): number {
+  return block.closed ? block.close + 1 : block.close;
 }
 
 /**
@@ -270,7 +300,8 @@ type InlineToken =
   | { type: 'text'; start: number; end: number };
 
 /**
- * Split text into roles and the stretches between them, stepping over code spans
+ * Split text into roles and the stretches between them, stepping over code
+ * spans and HTML comments
  */
 function tokenize(text: string): InlineToken[] {
   const tokens: InlineToken[] = [];
@@ -283,6 +314,11 @@ function tokenize(text: string): InlineToken[] {
     const c = text[i];
     if (c === '\\') {
       i += 2;
+      continue;
+    }
+    const commentEnd = htmlCommentEnd(text, i);
+    if (commentEnd >= 0) {
+      i = commentEnd;
       continue;
     }
     if (c === '{') {
@@ -327,7 +363,7 @@ function tokenize(text: string): InlineToken[] {
 }
 
 /**
- * Find the roles in a stretch of prose, skipping code spans
+ * Find the roles in a stretch of prose, skipping code spans and HTML comments
  */
 export function findRoles(text: string): InlineRole[] {
   return tokenize(text)
@@ -336,19 +372,26 @@ export function findRoles(text: string): InlineRole[] {
 }
 
 /**
- * Find inline links `[text](url)` in a stretch of prose, skipping code spans and roles
+ * Find inline links `[text](url)` in a stretch of prose, skipping code spans,
+ * HTML comments and roles
  *
  * Only the inline form with a URL that has no spaces and no title is found;
  * reference links and autolinks are not links to rewrite.
  */
 export function findLinks(text: string): InlineLink[] {
   const links: InlineLink[] = [];
-  // Mask code spans and roles so that brackets inside them are not seen
+  // Mask code spans, HTML comments and roles so that brackets inside them are not seen
   const chars = text.split('');
   let i = 0;
   while (i < text.length) {
     if (text[i] === '\\') {
       i += 2;
+      continue;
+    }
+    const commentEnd = htmlCommentEnd(text, i);
+    if (commentEnd >= 0) {
+      for (let k = i; k < commentEnd; k++) chars[k] = ' ';
+      i = commentEnd;
       continue;
     }
     if (text[i] === '`') {

@@ -40,9 +40,8 @@ const IGNORED_PATHS = ['**/_build/**', '**/node_modules/**', '**/.git/**'];
 async function listProjectFiles(): Promise<string[]> {
   let files: string[];
   try {
-    files = (await makeExecutable('git ls-files', null)())
-      .split(SPLIT_PATTERN)
-      .filter((path) => !!path);
+    // Separated by NUL, so that git does not quote a name with non-ASCII characters
+    files = (await makeExecutable('git ls-files -z', null)()).split('\0').filter((path) => !!path);
   } catch (error) {
     // Fall back on globbing
     files = await glob('**/*', { nodir: true, ignore: IGNORED_PATHS });
@@ -253,11 +252,54 @@ function applyEdits(lines: string[], origin: number[], edits: Edit[], rule: stri
   const nextLines = [...lines];
   const nextOrigin = [...origin];
   for (const { start, end, replacement } of sorted.reverse()) {
-    const anchor = origin[start] ?? origin[origin.length - 1] ?? 0;
     nextLines.splice(start, end - start, ...replacement);
-    nextOrigin.splice(start, end - start, ...replacement.map(() => anchor));
+    nextOrigin.splice(
+      start,
+      end - start,
+      ...replacementOrigin(origin, lines, start, end, replacement),
+    );
   }
   return { lines: nextLines, origin: nextOrigin };
+}
+
+/**
+ * The source line of each line of a replacement
+ *
+ * The lines it keeps unchanged at its start and its end keep their own source
+ * line, so that a rule that rewrites the whole document (as the glossary rule
+ * does) leaves later rules reporting the right lines; the others take the
+ * source line of the line in the same place, or of the first replaced line.
+ */
+function replacementOrigin(
+  origin: number[],
+  lines: string[],
+  start: number,
+  end: number,
+  replacement: string[],
+): number[] {
+  const anchor = origin[start] ?? origin[origin.length - 1] ?? 0;
+  const replaced = end - start;
+  let head = 0;
+  while (
+    head < replaced &&
+    head < replacement.length &&
+    lines[start + head] === replacement[head]
+  ) {
+    head++;
+  }
+  let tail = 0;
+  while (
+    tail < replaced - head &&
+    tail < replacement.length - head &&
+    lines[end - 1 - tail] === replacement[replacement.length - 1 - tail]
+  ) {
+    tail++;
+  }
+  return replacement.map((_, index) => {
+    if (index < head) return origin[start + index];
+    if (index >= replacement.length - tail) return origin[end - (replacement.length - index)];
+    return index < replaced ? origin[start + index] : anchor;
+  });
 }
 
 /**
