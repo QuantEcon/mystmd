@@ -216,6 +216,30 @@ cases:
       - line: 1
         rule: doc-links
         message: missing
+  - title: '{doc} inside an HTML comment is left untouched, and one after it is converted'
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      <!-- See {doc}`missing`. -->
+
+      <!--
+      See {doc}`missing`.
+
+      Or {doc}`missing`.
+      -->
+
+      Text <!-- {doc}`missing` --> then {doc}`page`.
+    result: |
+      <!-- See {doc}`missing`. -->
+
+      <!--
+      See {doc}`missing`.
+
+      Or {doc}`missing`.
+      -->
+
+      Text <!-- {doc}`missing` --> then [](./page.md).
   # notebook-header
   - title: Notebook logo header in a raw html block is deleted with the blank line below it
     source: |
@@ -489,6 +513,47 @@ cases:
         rule: hide-output-false
         message: '"no"'
       - line: 28
+        rule: hide-output-false
+  - title: ':hide-output:false with no space is deleted, and :hide-output:true fails'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output:false
+      u(2.0)
+      ```
+
+      ```{code-cell} ipython3
+      :hide-output:true
+      u(2.0)
+      ```
+    result: |
+      ```{code-cell} ipython3
+      u(2.0)
+      ```
+
+      ```{code-cell} ipython3
+      :hide-output:true
+      u(2.0)
+      ```
+    failures:
+      - line: 7
+        rule: hide-output-false
+  - title: 'A code cell left open at the end of the page is upgraded too'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output: false
+
+      u(2.0)
+    result: |
+      ```{code-cell} ipython3
+      u(2.0)
+  - title: ':hide-output: true on a code cell left open at the end of the page fails'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output: true
+
+      u(2.0)
+    failures:
+      - line: 2
         rule: hide-output-false
   # no-execute-tag
   - title: The no-execute tag is removed from the tags

@@ -14,7 +14,7 @@ import {
 import { fsExists } from '../../utils/fsExists.js';
 import chalk from 'chalk';
 import type { ISession } from '../../session/types.js';
-import { defaultConfigFile } from '../../config.js';
+import { configFromPath, defaultConfigFile } from '../../config.js';
 
 export type JupyterBookUpgradePlan = {
   config: Config;
@@ -192,8 +192,10 @@ export function upgradeReportJSON(
  * @param opts - the command options
  */
 export async function upgrade(session: ISession, opts: UpgradeOptions = {}) {
-  const configFile = defaultConfigFile(session, '.');
-  const hasConfig = await fsExists(configFile);
+  // Any of the config file names counts, so that a `myst.yaml` is not joined by a `myst.yml`
+  const existingConfig = configFromPath(session, '.');
+  const configFile = existingConfig ?? defaultConfigFile(session, '.');
+  const hasConfig = !!existingConfig;
   let full = !opts.syntaxOnly && !hasConfig;
   if (full && !(await fsExists('_config.yml'))) {
     session.log.info(

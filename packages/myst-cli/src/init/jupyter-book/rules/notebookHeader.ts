@@ -1,6 +1,6 @@
 import type { UpgradeRule } from '../rule.js';
 import { excerpt } from '../rule.js';
-import { blockBody } from '../blocks.js';
+import { blockBody, blockEnd } from '../blocks.js';
 
 const HEADER = /id\s*=\s*["']qe-notebook-header["']/;
 
@@ -23,11 +23,11 @@ export const notebookHeader: UpgradeRule = {
     api.doc.blocks
       .filter((block) => block.name === 'raw' && isNotebookHeader(blockBody(lines, block)))
       .forEach((block) => {
-        let end = block.close + 1;
+        let end = blockEnd(block);
         // The blank line below the block goes with it, so that a target above
         // the header stays attached to the heading below it
         if (end < lines.length && lines[end].trim() === '') end += 1;
-        api.change(block.open, excerpt(lines.slice(block.open, block.close + 1)), '');
+        api.change(block.open, excerpt(lines.slice(block.open, blockEnd(block))), '');
         api.replace(block.open, end, []);
       });
   },
