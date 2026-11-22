@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { Session } from '../session';
 import { init } from './init';
+import { upgrade } from './jupyter-book/upgrade';
 
 vi.mock('inquirer', () => ({
   default: { prompt: vi.fn(async () => ({ upgrade: true, start: false })) },
@@ -58,5 +59,45 @@ describe('myst init on a legacy Jupyter Book', () => {
     await expect(init(new Session(), {})).rejects.toThrow('could not be upgraded');
     expect(listFiles(dir)).toEqual(before);
     expect(fs.existsSync(path.join(dir, '.gitignore'))).toBe(false);
+  });
+});
+
+describe('myst upgrade', () => {
+  const cwd = process.cwd();
+  let dir: string;
+
+  function inProject(files: Record<string, string>) {
+    Object.entries(files).forEach(([name, content]) => {
+      fs.writeFileSync(path.join(dir, name), content);
+    });
+  }
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'myst-upgrade-'));
+    process.chdir(dir);
+  });
+
+  afterEach(() => {
+    process.chdir(cwd);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('upgrades only the syntax beside a myst.yaml, and writes no myst.yml', async () => {
+    inProject({
+      ...BOOK,
+      'intro.md': '# Intro\n\nSee {doc}`intro`.\n',
+      'myst.yaml': 'version: 1\nproject: {}\n',
+    });
+    await upgrade(new Session(), { backup: false });
+    expect(fs.existsSync('myst.yml')).toBe(false);
+    expect(fs.existsSync('_config.yml')).toBe(true);
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('# Intro\n\nSee [](./intro.md).\n');
+  });
+
+  it('finds a page with a non-ASCII name in a git repository', async () => {
+    inProject({ 'intro.md': 'See {doc}`café`.\n', 'café.md': '# Café\n' });
+    execSync('git init -q && git add -A', { cwd: dir });
+    await upgrade(new Session(), { syntaxOnly: true, backup: false });
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See [](./café.md).\n');
   });
 });

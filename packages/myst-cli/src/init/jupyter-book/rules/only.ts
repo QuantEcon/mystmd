@@ -1,10 +1,12 @@
 import type { Block } from '../blocks.js';
-import { blockBody } from '../blocks.js';
+import { blockBody, blockEnd } from '../blocks.js';
 import type { UpgradeRule } from '../rule.js';
 import { excerpt } from '../rule.js';
 
-function dedent(line: string, indent: string) {
-  return line.startsWith(indent) ? line.slice(indent.length) : line.trimStart();
+/** A body line at the indent of its block, as markdown-it reads it */
+function reindent(line: string, indent: string) {
+  if (!line.trim()) return '';
+  return line.startsWith(indent) ? line : `${indent}${line.trimStart()}`;
 }
 
 function hasAncestor(block: Block, name: string) {
@@ -42,12 +44,13 @@ export const onlyDirective: UpgradeRule = {
           api.fail(block.open, `{only} with options: rewrite it by hand`);
           return;
         }
-        const before = excerpt(lines.slice(block.open, block.close + 1));
-        const body = blockBody(lines, block).map((line) => dedent(line, block.indent));
+        const before = excerpt(lines.slice(block.open, blockEnd(block)));
+        // The body keeps the block's indent, so that an {only} in a list item stays in it
+        const body = blockBody(lines, block).map((line) => reindent(line, block.indent));
         while (body.length && !body[0].trim()) body.shift();
         while (body.length && !body[body.length - 1].trim()) body.pop();
         const start = block.open;
-        let end = block.close + 1;
+        let end = blockEnd(block);
         if (format === 'latex' || !body.length) {
           // Delete the block, and one of the blank lines that surrounded it
           if (

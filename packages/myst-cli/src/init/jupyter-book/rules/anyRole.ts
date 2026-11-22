@@ -4,6 +4,7 @@ import { escapeLinkText, explicitTitle, rewriteRoles } from './inline.js';
 
 /**
  * `{any}`label`` becomes `[](#label)`, and `{any}`text <label>`` `[text](#label)`
+ * (or `{ref}`, for a label with a space)
  *
  * When the project's labels are known, a target is resolved in this order:
  * - a label of the project (matched case-insensitively) is converted;
@@ -49,6 +50,10 @@ export const anyRole: UpgradeRule = {
         }
         return undefined;
       }
+      // mystmd matches a link's URL to a label as written, and a URL cannot
+      // carry a space (`<#My Figure>` is `#My%20Figure`), so such a label is
+      // referenced with `{ref}`, which takes the same content
+      if (/[\s()<>]/.test(target)) return `{ref}${role.raw.slice('{any}'.length)}`;
       return `[${text === undefined ? '' : escapeLinkText(text)}](#${target})`;
     });
   },

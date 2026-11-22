@@ -216,6 +216,30 @@ cases:
       - line: 1
         rule: doc-links
         message: missing
+  - title: '{doc} inside an HTML comment is left untouched, and one after it is converted'
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      <!-- See {doc}`missing`. -->
+
+      <!--
+      See {doc}`missing`.
+
+      Or {doc}`missing`.
+      -->
+
+      Text <!-- {doc}`missing` --> then {doc}`page`.
+    result: |
+      <!-- See {doc}`missing`. -->
+
+      <!--
+      See {doc}`missing`.
+
+      Or {doc}`missing`.
+      -->
+
+      Text <!-- {doc}`missing` --> then [](./page.md).
   # notebook-header
   - title: Notebook logo header in a raw html block is deleted with the blank line below it
     source: |
@@ -493,6 +517,47 @@ cases:
         message: '"no"'
       - line: 28
         rule: hide-output-false
+  - title: ':hide-output:false with no space is deleted, and :hide-output:true fails'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output:false
+      u(2.0)
+      ```
+
+      ```{code-cell} ipython3
+      :hide-output:true
+      u(2.0)
+      ```
+    result: |
+      ```{code-cell} ipython3
+      u(2.0)
+      ```
+
+      ```{code-cell} ipython3
+      :hide-output:true
+      u(2.0)
+      ```
+    failures:
+      - line: 7
+        rule: hide-output-false
+  - title: 'A code cell left open at the end of the page is upgraded too'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output: false
+
+      u(2.0)
+    result: |
+      ```{code-cell} ipython3
+      u(2.0)
+  - title: ':hide-output: true on a code cell left open at the end of the page fails'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output: true
+
+      u(2.0)
+    failures:
+      - line: 2
+        rule: hide-output-false
   # no-execute-tag
   - title: The no-execute tag is removed from the tags
     source: |
@@ -624,6 +689,22 @@ cases:
       - line: 3
         rule: label-links
         message: no-such-target
+  - title: An escaped dollar is not maths, so a link after it is still found
+    context:
+      files: [page.md]
+      labels: [lbl]
+    source: |
+      It pays \$1 if [a](lbl) holds, and $[0, 1](x)$ is maths.
+    result: |
+      It pays \$1 if [a](#lbl) holds, and $[0, 1](x)$ is maths.
+  - title: A link inside an HTML comment is left untouched
+    context:
+      files: [page.md]
+      labels: [lbl]
+    source: |
+      Text <!-- see [the section](no-such-target) --> and [a](lbl).
+    result: |
+      Text <!-- see [the section](no-such-target) --> and [a](#lbl).
   # only
   - title: '{only} html becomes its body, {only} latex is deleted'
     source: |
@@ -677,6 +758,21 @@ cases:
         message: html or epub
       - line: 5
         rule: only
+  - title: '{only} html in a list item keeps its body in the item'
+    source: |
+      1. First item
+
+         ```{only} html
+         Shown on the web.
+         ```
+
+      2. Second item
+    result: |
+      1. First item
+
+         Shown on the web.
+
+      2. Second item
   # image-scale
   - title: A scale on a figure or an image becomes a width
     source: |
@@ -848,6 +944,13 @@ cases:
       - line: 1
         rule: any-role
         message: '"pyprog" is not in its intersphinx mapping'
+  - title: '{any} to a label with a space becomes {ref}, which mystmd resolves'
+    context:
+      labels: [My Figure]
+    source: |
+      See {any}`My Figure` and {any}`the figure <My Figure>`.
+    result: |
+      See {ref}`My Figure` and {ref}`the figure <My Figure>`.
   # bibliography-argument
   - title: The bibliography argument is dropped
     context:

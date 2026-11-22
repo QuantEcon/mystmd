@@ -78,3 +78,26 @@ describe('upgradeSyntax', () => {
     },
   );
 });
+
+describe('upgradeContent', () => {
+  test('reports the source line of a change after a rule rewrote the whole document', async () => {
+    const source = [
+      ':::{glossary}',
+      'foo',
+      '  bar',
+      ':::',
+      '',
+      'Text.',
+      '',
+      ':::{Note}',
+      'A note.',
+      ':::',
+    ];
+    const report = createUpgradeReport();
+    await upgradeContent(source, { context: { path: 'page.md' }, report });
+    expect(report.changes.map(({ rule, line }) => ({ rule, line }))).toEqual([
+      { rule: 'glossary', line: 1 },
+      { rule: 'admonition-case', line: 8 },
+    ]);
+  });
+});
