@@ -6,6 +6,7 @@ import type { IReferenceStateResolver } from 'myst-transforms';
 import { Session } from '../session';
 import { castSession } from '../session/cache';
 import { embedTransform } from './embed';
+import { transformOutputsToCache } from './outputs';
 
 // A real-sized image: far longer than the content minify leaves inline
 const IMAGE = 'iVBORw0KGgo'.padEnd(40000, 'A');
@@ -62,10 +63,18 @@ function resolverFor(filePath: string) {
 /**
  * Embed `label` from a notebook into a page, on a single page, and return the
  * embedded nodes, the notebook and the session
+ *
+ * The notebook's outputs are minified first, as its own page minifies them,
+ * unless `minify` is false.
  */
-async function embed(source: GenericNode[], embedNode: GenericNode) {
+async function embed(
+  source: GenericNode[],
+  embedNode: GenericNode,
+  opts: { minify?: boolean } = {},
+) {
   const session = new Session();
   const notebook = { type: 'root', children: source } as GenericParent;
+  if (opts.minify ?? true) await transformOutputsToCache(session, notebook, 'notebook' as any);
   castSession(session).$setMdast('notebook.ipynb', { post: { mdast: notebook } } as any);
   const page = { type: 'root', children: [embedNode] } as GenericParent;
   await embedTransform(session, page, 'page.md', [], resolverFor('notebook.ipynb'));
@@ -76,6 +85,7 @@ async function embed(source: GenericNode[], embedNode: GenericNode) {
 async function embedOnPage(children: GenericNode[]) {
   const session = new Session();
   const page = { type: 'root', children } as GenericParent;
+  await transformOutputsToCache(session, page, 'notebook' as any);
   castSession(session).$setMdast('page.md', { post: { mdast: page } } as any);
   await embedTransform(session, page, 'page.md', [], resolverFor('page.md'));
   return { page, cache: castSession(session).$outputs };
@@ -151,7 +161,10 @@ describe('embedTransform', () => {
       { type: 'embed', source: { label: 'my-section' } },
     );
     expect(outputsOf(page).map((outputs) => outputs.visibility)).toEqual(['remove', 'hide']);
-    expect(Object.keys(cache)).toEqual([]);
+    // The removed output is not minified for the page that embeds it
+    const [removed] = selectAll('output', outputsOf(page)[0]) as GenericNode[];
+    expect(removed.jupyter_data.data['image/png']).toBe(IMAGE);
+    expect(Object.keys(cache).length).toBe(1);
   });
 
   it('shows a removed output embedded by its own identifier, minified to be written', async () => {
@@ -167,14 +180,45 @@ describe('embedTransform', () => {
     expect(source.jupyter_data.data['image/png']).toBe(IMAGE);
   });
 
-  it('leaves a shown output embedded by its own identifier as it is', async () => {
-    const { page, cache } = await embed([cell('my-cell')], {
+  it('leaves a shown output embedded by its own identifier as its page minified it', async () => {
+    const { page, notebook } = await embed([cell('my-cell')], {
       type: 'embed',
       source: { label: 'my-cell-outputs-0' },
     });
     const [output] = selectAll('output', page) as GenericNode[];
-    expect(output.jupyter_data.data['image/png']).toBe(IMAGE);
-    expect(Object.keys(cache)).toEqual([]);
+    const [source] = selectAll('output', notebook) as GenericNode[];
+    expect(source.jupyter_data.data['image/png'].hash).toBeTruthy();
+    expect(output.jupyter_data).toEqual(source.jupyter_data);
+  });
+
+  it('minifies an output that says show while its data is still raw', async () => {
+    // A page shows the outputs of its embed before it minifies them, so another
+    // page that copies that embed in between finds `show` over raw data
+    const { page, cache } = await embed(
+      [cell('my-cell')],
+      { type: 'embed', source: { label: 'my-cell' } },
+      { minify: false },
+    );
+    const [output] = selectAll('output', page) as GenericNode[];
+    const { hash } = output.jupyter_data.data['image/png'];
+    expect(hash).toBeTruthy();
+    expect(cache[hash]).toBeDefined();
+  });
+
+  it('minifies a removed output embedded by identifier in an embed that is copied', async () => {
+    const { page } = await embedOnPage([
+      cell('my-cell', { outputs: 'remove' }),
+      {
+        type: 'container',
+        kind: 'figure',
+        identifier: 'my-figure',
+        label: 'my-figure',
+        children: [{ type: 'embed', source: { label: 'my-cell-outputs-0' } }],
+      },
+      { type: 'embed', source: { label: 'my-figure' } },
+    ]);
+    const [output] = selectAll('output', page.children[2]) as GenericNode[];
+    expect(output.jupyter_data.data['image/png'].hash).toBeTruthy();
   });
 
   it('fills in an embed before a later embed on the page copies it', async () => {

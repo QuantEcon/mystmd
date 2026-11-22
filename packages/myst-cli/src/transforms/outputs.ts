@@ -102,6 +102,13 @@ export function transformFilterOutputStreams(
     const tags: string[] = Array.isArray(block.data?.tags) ? block.data.tags : [];
     const blockRemoveStderr = tags.includes('remove-stderr');
     const blockRemoveStdout = tags.includes('remove-stdout');
+    // A removed output is not shown on its own page, so removing its matplotlib
+    // string there needs no message
+    const removedOutputs = new Set(
+      (selectAll('outputs', block) as GenericNode[])
+        .filter((outputs) => outputs.visibility === 'remove')
+        .flatMap((outputs) => outputs.children ?? []),
+    );
     const outputs = selectAll('output', block) as GenericNode[];
     outputs
       .filter((output) => {
@@ -160,8 +167,10 @@ export function transformFilterOutputStreams(
             typeof text === 'string' || Array.isArray(text) ? ensureString(text) : text.content;
           if (!stringIsMatplotlibOutput(content)) return false;
           const doRemove = mpl.includes('remove');
-          const doWarn = mpl.includes('warn');
-          const doError = mpl.includes('error');
+          // A removed output that keeps its string is still reported: it may be embedded
+          const silent = doRemove && removedOutputs.has(output);
+          const doWarn = !silent && mpl.includes('warn');
+          const doError = !silent && mpl.includes('error');
           if (doWarn || doError) {
             (doError ? fileError : fileWarn)(
               vfile,

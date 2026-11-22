@@ -305,7 +305,7 @@ describe('reduceOutputs', () => {
 
 describe('transformFilterOutputStreams', () => {
   const LINE = '[<matplotlib.lines.Line2D at 0x7f8b2c3d4e50>]';
-  function cellWithResult(text: unknown): GenericParent {
+  function cellWithResult(text: unknown, visibility?: string): GenericParent {
     return {
       type: 'root',
       children: [
@@ -314,6 +314,7 @@ describe('transformFilterOutputStreams', () => {
           children: [
             {
               type: 'outputs',
+              visibility,
               children: [
                 {
                   type: 'output',
@@ -331,17 +332,41 @@ describe('transformFilterOutputStreams', () => {
       ],
     };
   }
-  // A shown output has been minified; a removed one has not, so it may hold a
-  // string or a list of lines
+  it('removes a matplotlib string from a shown output, with a warning', () => {
+    const vfile = new VFile();
+    const mdast = cellWithResult({ content_type: 'text/plain', content: LINE });
+    transformFilterOutputStreams(mdast, vfile);
+    expect(selectAll('output', mdast)).toEqual([]);
+    expect(vfile.messages.map(({ message }) => message)).toEqual([
+      'Removing matplotlib string from outputs',
+    ]);
+  });
+  // A removed output has not been minified, so it may hold a string or a list of lines
   it.each([
-    ['minified', { content_type: 'text/plain', content: LINE }],
     ['a string', LINE],
     ['a list of lines', [LINE]],
-  ])('removes a matplotlib string held as %s', (_, text) => {
-    const mdast = cellWithResult(text);
-    transformFilterOutputStreams(mdast, new VFile());
+  ])('removes a matplotlib string held as %s from a removed output, with no warning', (_, text) => {
+    const vfile = new VFile();
+    const mdast = cellWithResult(text, 'remove');
+    transformFilterOutputStreams(mdast, vfile);
     expect(selectAll('output', mdast)).toEqual([]);
+    expect(vfile.messages).toEqual([]);
   });
+  it.each([
+    ['warn', 'Output contains matplotlib string'],
+    ['error', 'Output contains matplotlib string'],
+  ] as const)(
+    'keeps a matplotlib string in a removed output under %s, and still reports it',
+    (setting, message) => {
+      const vfile = new VFile();
+      const mdast = cellWithResult(LINE, 'remove');
+      transformFilterOutputStreams(mdast, vfile, { output_matplotlib_strings: setting });
+      expect(selectAll('output', mdast)).toHaveLength(1);
+      expect(vfile.messages.map((m) => [m.message, m.fatal])).toEqual([
+        [message, setting === 'error' ? true : false],
+      ]);
+    },
+  );
   it('keeps other text', () => {
     const mdast = cellWithResult('Not matplotlib');
     transformFilterOutputStreams(mdast, new VFile());
