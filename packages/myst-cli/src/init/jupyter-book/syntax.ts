@@ -35,15 +35,17 @@ const IGNORED_PATHS = ['**/_build/**', '**/node_modules/**', '**/.git/**'];
  * Every file in the project, relative to the working directory, with `/` separators
  *
  * In a git repository, the files git does not ignore, tracked or not (a page
- * not yet added is still a page), so that build outputs are left out;
- * otherwise the directory is globbed.
+ * not yet added is still a page); untracked, `_build/`, `node_modules/` and
+ * dot-paths such as `.ipynb_checkpoints/` are left out too, as the glob leaves
+ * them out, whether or not `.gitignore` lists them. Otherwise the directory
+ * is globbed.
  */
 async function listProjectFiles(): Promise<string[]> {
   let files: string[];
   try {
     // Separated by NUL, so that git does not quote a name with non-ASCII characters
     const listed = await makeExecutable(
-      'git ls-files -z --cached --others --exclude-standard',
+      "git ls-files -z --cached --others --exclude-standard --exclude=_build/ --exclude=node_modules/ --exclude='.*'",
       null,
     )();
     files = [...new Set(listed.split('\0').filter((path) => !!path))];

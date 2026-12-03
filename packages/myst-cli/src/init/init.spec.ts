@@ -110,4 +110,20 @@ describe('myst upgrade', () => {
     expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See [](./new.md).\n');
     expect(fs.readFileSync('_build/old.md', 'utf-8')).toBe('See {doc}`gone`.\n');
   });
+
+  it('leaves out untracked build outputs and checkpoints that .gitignore does not list', async () => {
+    inProject({ 'intro.md': 'See {doc}`intro`.\n' });
+    execSync('git init -q && git add -A', { cwd: dir });
+    fs.mkdirSync('_build/html', { recursive: true });
+    fs.mkdirSync('.ipynb_checkpoints');
+    inProject({
+      '_build/html/old.md': 'See {doc}`gone`.\n',
+      '.ipynb_checkpoints/intro-checkpoint.md': 'See {doc}`gone`.\n',
+    });
+    await upgrade(new Session(), { syntaxOnly: true, backup: false });
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See [](./intro.md).\n');
+    expect(fs.readFileSync('.ipynb_checkpoints/intro-checkpoint.md', 'utf-8')).toBe(
+      'See {doc}`gone`.\n',
+    );
+  });
 });
