@@ -316,6 +316,24 @@ cases:
       ```{code-cell} ipython3
       u(1.0)
       ```
+  - title: An HTML comment left open inside a directive runs to the end of the directive
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      :::{note}
+      <!--
+      See {doc}`gone`.
+      :::
+
+      See {doc}`page`.
+    result: |
+      :::{note}
+      <!--
+      See {doc}`gone`.
+      :::
+
+      See [](./page.md).
   - title: An HTML comment left open runs to the end of the page
     context:
       path: page.md
