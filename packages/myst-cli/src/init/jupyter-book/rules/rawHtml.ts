@@ -1,3 +1,4 @@
+import { mystParse } from 'myst-parser';
 import { blockBody, blockEnd } from '../blocks.js';
 import type { UpgradeRule } from '../rule.js';
 import { excerpt } from '../rule.js';
@@ -14,7 +15,9 @@ const SRC = /\bsrc\s*=\s*["']([^"']+)["']/;
  * becomes the `{iframe}` directive, and a `<table>` becomes plain HTML in the
  * Markdown, which mystmd turns into a table
  *
- * mystmd renders no `raw` node, so any other `{raw}` block fails.
+ * Any other `{raw}` block fails: a mystmd site shows no `raw` node (only the
+ * tex and typst exports write `{raw} latex` and `{raw} typst`), so it has to
+ * be rewritten by hand. So does a table that would not read back as HTML.
  */
 export const rawHtml: UpgradeRule = {
   name: 'raw-html',
@@ -54,6 +57,22 @@ export const rawHtml: UpgradeRule = {
             replacement.pop();
           }
           const tableLines = [...replacement];
+          // Indented four spaces, or after a blank line, its rows would read as
+          // a code block: mystmd's site would show the HTML source
+          const tree = mystParse(
+            tableLines
+              .map((line) =>
+                line.startsWith(block.indent) ? line.slice(block.indent.length) : line,
+              )
+              .join('\n'),
+          );
+          if (tree.children.some((node) => node.type !== 'html')) {
+            api.fail(
+              block.open,
+              `{raw} html table would not read back as HTML (it is indented, or a blank line inside it is followed by an indented line): rewrite it by hand`,
+            );
+            return;
+          }
           if (block.open > 0 && lines[block.open - 1].trim()) replacement.unshift('');
           if (end < lines.length && lines[end].trim()) replacement.push('');
           api.change(block.open, before, excerpt(tableLines));

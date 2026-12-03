@@ -26,8 +26,9 @@ export { collectLabels } from './labels.js';
  */
 export const UPGRADE_RULES: UpgradeRule[] = [
   notebookHeader,
-  rawHtml,
+  // Before rawHtml, so that a {raw} latex block inside {only} latex goes with it
   onlyDirective,
+  rawHtml,
   youtube,
   imageScale,
   proofKind,

@@ -46,23 +46,80 @@ const OUTPUT_CALL = /\b(?:print|display)\s*\(|\.show\s*\(/;
 const STATEMENT =
   /^(?:import|from|def|class|for|while|if|elif|else|try|except|finally|with|return|raise|assert|del|pass|break|continue|global|nonlocal|async)\b|^[@%!]/;
 
-/** An assignment, `a = …`, `a.b[0] += …` or `a: int = …` */
-const ASSIGNMENT = /^[\w.,\s[\]'"*()]+?(?::[^=]+)?\s*(?:[-+*/%&|^@]|\*\*|\/\/|>>|<<)?=(?!=)/;
-
 /**
- * Whether a cell has statements, besides the glue call, that may produce
- * output: a `print(...)`, a `display(...)`, a `.show()`, or a bare expression
- * as its last statement, whose value Jupyter displays
+ * Whether a line is an assignment, `a = …`, `a.b[0] += …` or `a: int = …`: an
+ * `=` outside brackets and strings, so that a call with a keyword argument,
+ * `ax.legend(loc='best')`, is not one
  */
-function mayProduceOtherOutput(lines: string[], call: number): boolean {
-  const statements = lines
+function isAssignment(text: string): boolean {
+  let depth = 0;
+  let quote = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") {
+      quote = c;
+    } else if (c === '#') {
+      return false;
+    } else if ('([{'.includes(c)) {
+      depth++;
+    } else if (')]}'.includes(c)) {
+      depth--;
+    } else if (c === '=' && depth === 0) {
+      if (text[i + 1] === '=') return false;
+      const prev = text[i - 1];
+      // `<=`, `>=` and `!=` compare; `<<=` and `>>=` assign
+      if (prev === '!' || ((prev === '<' || prev === '>') && text[i - 2] !== prev)) return false;
+      return true;
+    }
+  }
+  return false;
+}
+
+/** A line without a trailing comment that holds no quote */
+function withoutComment(line: string) {
+  return line.replace(/\s*#[^'"]*$/, '');
+}
+
+/** The code lines of a cell body, with their indices: not blank, not a comment */
+function codeLines(lines: string[]) {
+  return lines
     .map((line, index) => ({ line, index }))
     .filter(({ line }) => line.trim() && !/^\s*#/.test(line));
-  if (statements.some(({ line, index }) => index !== call && OUTPUT_CALL.test(line))) return true;
-  const last = [...statements].reverse().find(({ line }) => /^[^\s)\]}]/.test(line));
-  if (!last || last.index === call) return false;
-  const text = last.line.trim();
-  return !(STATEMENT.test(text) || ASSIGNMENT.test(text) || text.endsWith(';'));
+}
+
+/** The first and last line of a cell's last statement, if it has one */
+function lastStatement(lines: string[]) {
+  const code = codeLines(lines);
+  const start = code.map(({ line }) => /^[^\s)\]}]/.test(line)).lastIndexOf(true);
+  if (start < 0) return undefined;
+  return { first: code[start], last: code[code.length - 1] };
+}
+
+/** Whether Jupyter displays the value of a cell's last statement */
+function displaysValue(statement: NonNullable<ReturnType<typeof lastStatement>>): boolean {
+  const first = statement.first.line.trim();
+  return !(
+    STATEMENT.test(first) ||
+    isAssignment(first) ||
+    withoutComment(statement.last.line).trimEnd().endsWith(';')
+  );
+}
+
+/**
+ * Whether a cell's statements may produce output: a `print(...)`, a
+ * `display(...)`, a `.show()`, a glue call that displays, or a bare expression
+ * as its last statement, whose value Jupyter displays
+ */
+function mayProduceOutput(lines: string[]): boolean {
+  const statements = codeLines(lines);
+  const shows = ({ line }: { line: string }) =>
+    OUTPUT_CALL.test(line) || (callsGlue(line) && !HIDDEN_GLUE_CALL.test(line));
+  if (statements.some(shows)) return true;
+  const last = lastStatement(lines);
+  return !!last && displaysValue(last);
 }
 
 /** Whether a line of code calls glue anywhere, as `glue (…)` or `if f: glue(…)` */
@@ -135,9 +192,9 @@ function editCell(
   lines: string[],
   block: Block,
   api: RuleAPI,
-  edits: { label?: string; tag?: string; note?: string },
+  edits: { label?: string; tag?: string },
 ) {
-  const { label, tag, note } = edits;
+  const { label, tag } = edits;
   const yaml = block.options.yaml;
   const anchor = yaml ? block.options.start : block.open;
   const indent = yaml ? /^\s*/.exec(lines[block.options.start + 1] ?? '')![0] : block.indent;
@@ -154,14 +211,14 @@ function editCell(
     if (!entry) {
       const line = `${indent}${prefix}tags: [${tag}]`;
       inserted.push(line);
-      api.change(block.open, '', line.trim(), note);
+      api.change(block.open, '', line.trim());
     } else if (entry.value) {
       const value = addToList(entry.value, tag);
       if (value !== undefined) {
         const before = lines[entry.line];
         const after = `${before.slice(0, before.lastIndexOf(entry.value))}${value}`;
         api.replace(entry.line, entry.line + 1, [after]);
-        api.change(entry.line, before, after, note);
+        api.change(entry.line, before, after);
       }
     } else {
       // A YAML block list: the items are the nested lines below the key
@@ -176,12 +233,12 @@ function editCell(
         const before = lines[entry.line];
         const after = `${before.replace(/\s*$/, '')} [${tag}]`;
         api.replace(entry.line, entry.line + 1, [after]);
-        api.change(entry.line, before, after, note);
+        api.change(entry.line, before, after);
       } else if (!tagged) {
         const last = items[items.length - 1];
         const after = `${/^\s*-\s*/.exec(lines[last])![0]}${tag}`;
         api.replace(last, last + 1, [lines[last], after]);
-        api.change(last, '', after, note);
+        api.change(last, '', after);
       }
     }
   }
@@ -194,7 +251,8 @@ function editCell(
  * The cell that produced the figure gets a label (its own, or `glue-<key>`),
  * `{glue:figure} key` becomes `{figure} #<label>` with its caption and
  * options, and the `glue(...)` call is removed; so is
- * `from myst_nb import glue` once the page makes no other glue call. A key
+ * `from myst_nb import glue` once the page makes no other glue call, unless it
+ * is indented, inside a block of code, where it is left with a notice. A key
  * that is glued nowhere on the page, glued more than once, or used by another
  * glue role or directive fails.
  *
@@ -202,8 +260,13 @@ function editCell(
  * tag, so that the figure shows once, where the figure places it. A `display`
  * that is not a literal `True` or `False`, or a positional one, fails; so does
  * another glue call in the cell that would display, since the tag would hide
- * it. A cell with other statements that may produce output gets the tag, with
- * a note on the change.
+ * it.
+ *
+ * The figure shows the cell's whole output. So when the call was the cell's
+ * last statement, a bare expression left last ends with `;`, as nothing was
+ * shown for it before; and a cell with other statements that may produce
+ * output gets a note on the figure. A cell whose tags hold a `#` (a YAML
+ * comment) fails when it needs the tag.
  */
 export const glueFigure: UpgradeRule = {
   name: 'glue-figure',
@@ -253,11 +316,14 @@ export const glueFigure: UpgradeRule = {
           .filter(({ line }) => pattern.test(lines[line])),
       );
       if (calls.length !== 1) {
+        const notebook = api.context.path?.endsWith('.ipynb');
         api.fail(
           block.open,
           calls.length
             ? `{glue:figure} ${key}: the key is glued more than once on the page`
-            : `{glue:figure} ${key}: no glue("${key}", …) call on the page`,
+            : notebook
+              ? `{glue:figure} ${key}: a notebook's glue calls are in its code cells, which the upgrade does not read; rewrite it by hand`
+              : `{glue:figure} ${key}: no glue("${key}", …) call on the page`,
         );
         return;
       }
@@ -300,6 +366,17 @@ export const glueFigure: UpgradeRule = {
           return;
         }
       }
+      if (!display.display) {
+        // In YAML a `#` starts a comment, which would swallow an added tag
+        const tags = optionEntries(lines, cell).find((item) => !item.nested && item.key === 'tags');
+        if (tags?.value.includes('#')) {
+          api.fail(
+            tags.line,
+            `{glue:figure} ${key}: the cell's tags hold a "#", so remove-output cannot be added safely; rewrite it by hand`,
+          );
+          return;
+        }
+      }
       const existing = cellLabel(lines, cell);
       const label = existing ?? `glue-${key.replace(/[^\w-]/g, '-')}`;
       if (!existing && labels.has(label.toLowerCase())) {
@@ -307,20 +384,58 @@ export const glueFigure: UpgradeRule = {
         return;
       }
       labels.add(label.toLowerCase());
+      // The cell's code as written at the cell's own indent, without the call
+      const call = line - cell.bodyStart;
+      const code = body.map((text) =>
+        text.startsWith(cell.indent) ? text.slice(cell.indent.length) : text,
+      );
+      const withoutCall = code.map((text, k) => (k === call ? '' : text));
+      // With the call gone, the statement before it may become the last one,
+      // whose value Jupyter shows, and the figure with it: it gets a `;`, as
+      // nothing was shown while the glue call came after it
+      const exposed =
+        lastStatement(code)?.first.index === call ? lastStatement(withoutCall) : undefined;
+      let ended: { index: number; before: string; after: string } | undefined;
+      // A print(...), display(...) or .show() has no value to show
+      if (exposed && displaysValue(exposed) && !OUTPUT_CALL.test(exposed.first.line)) {
+        const k = exposed.last.index;
+        const index = cell.bodyStart + k;
+        const kept = withoutComment(body[k]);
+        if (kept.includes('#')) {
+          api.notice(
+            index,
+            `{glue:figure} ${key}: without the glue call after it, this line's value would be shown in the figure; end it with ";" by hand`,
+          );
+        } else {
+          ended = { index, before: body[k], after: `${kept};${body[k].slice(kept.length)}` };
+          withoutCall[k] = `${withoutComment(withoutCall[k])};`;
+        }
+      }
+      const otherOutput = mayProduceOutput(withoutCall)
+        ? display.display
+          ? 'the cell has other statements that may produce output: the figure shows that output too'
+          : 'the cell has other statements that may produce output: remove-output hides it where the cell is, and the figure shows it'
+        : undefined;
       editCell(lines, cell, api, {
         label: existing ? undefined : label,
         tag: display.display ? undefined : REMOVE_OUTPUT,
-        note: mayProduceOtherOutput(body, line - cell.bodyStart)
-          ? 'the cell has other statements that may produce output, which remove-output hides too'
-          : undefined,
       });
       labelled.add(cell);
       removed.add(line);
+      if (ended) {
+        api.change(
+          ended.index,
+          ended.before,
+          ended.after,
+          'ends with ";" so that its value is not shown in the figure, as it was not shown while the glue call came after it',
+        );
+        api.replace(ended.index, ended.index + 1, [ended.after]);
+      }
       api.change(line, lines[line], '');
       api.replace(line, line + 1, []);
       const before = lines[block.open];
       const after = `${block.indent}${block.marker}{figure} #${label}`;
-      api.change(block.open, before, after);
+      api.change(block.open, before, after, otherOutput);
       api.replace(block.open, block.open + 1, [after]);
     });
 
@@ -336,6 +451,14 @@ export const glueFigure: UpgradeRule = {
       blockBody(lines, cell).forEach((line, offset) => {
         if (!GLUE_IMPORT.test(line)) return;
         const index = cell.bodyStart + offset;
+        // An indented import is inside a block of code, which deleting it could leave empty
+        if (/^\s*/.exec(line)![0].length > cell.indent.length) {
+          api.notice(
+            index,
+            'from myst_nb import glue is indented, inside a block of code, so it is left in place; remove it by hand if nothing needs it',
+          );
+          return;
+        }
         api.change(index, line, '');
         api.replace(index, index + 1, []);
       });

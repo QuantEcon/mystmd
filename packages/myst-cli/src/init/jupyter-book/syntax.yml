@@ -1114,6 +1114,58 @@ cases:
       </table>
 
       ## After the table
+  - title: A raw html table that would read back as a code block fails
+    source: |
+      ```{raw} html
+          <table>
+          <tr><td>a</td></tr>
+          </table>
+      ```
+
+      ```{raw} html
+      <table>
+      <tr><td>a</td></tr>
+
+          <tr><td>b</td></tr>
+      </table>
+      ```
+    failures:
+      - line: 1
+        rule: raw-html
+        message: would not read back as HTML
+      - line: 7
+        rule: raw-html
+        message: would not read back as HTML
+  - title: A raw html table with a blank line inside, and its rows at the margin, becomes HTML
+    source: |
+      ```{raw} html
+      <table>
+      <tr><td>a</td></tr>
+
+      <tr><td>b</td></tr>
+      </table>
+      ```
+    result: |
+      <table>
+      <tr><td>a</td></tr>
+
+      <tr><td>b</td></tr>
+      </table>
+  - title: A raw latex block inside {only} latex goes with it
+    source: |
+      Before.
+
+      ````{only} latex
+      ```{raw} latex
+      \newpage
+      ```
+      ````
+
+      After.
+    result: |
+      Before.
+
+      After.
   - title: An iframe directive and an HTML table are left alone
     source: |
       :::{iframe} https://ourworldindata.org/grapher/life-expectancy
@@ -1600,12 +1652,195 @@ cases:
       ```{figure} #glue-b
       ```
     notes:
-      - line: 2
+      - line: 14
         rule: glue-figure
-        message: may produce output
-      - line: 8
+        message: remove-output hides it where the cell is, and the figure shows it
+      - line: 17
         rule: glue-figure
-        message: may produce output
+        message: remove-output hides it where the cell is, and the figure shows it
+  - title: A glued figure from a cell that shows other output carries a note, also without display=False
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      print(fig.dpi)
+      glue("a", fig)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      fig = plt.figure()
+      print(fig.dpi)
+      ```
+
+      ```{figure} #glue-a
+      ```
+    notes:
+      - line: 7
+        rule: glue-figure
+        message: the figure shows that output too
+  - title: When the glue call was last, a bare expression left last ends with a semicolon
+    source: |
+      ```{code-cell} ipython3
+      fig, ax = plt.subplots()
+      ax.plot(x, y)
+      ax.legend(loc='best')
+      glue("a", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      fig, ax = plt.subplots()
+      ax.set(xlabel='x',
+             ylabel='y')  # axes
+      glue("b", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      fig, ax = plt.subplots()
+      line = ax.plot(x, y)
+      glue("c", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+
+      ```{glue:figure} b
+      ```
+
+      ```{glue:figure} c
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      :tags: [remove-output]
+      fig, ax = plt.subplots()
+      ax.plot(x, y)
+      ax.legend(loc='best');
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-b
+      :tags: [remove-output]
+      fig, ax = plt.subplots()
+      ax.set(xlabel='x',
+             ylabel='y');  # axes
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-c
+      :tags: [remove-output]
+      fig, ax = plt.subplots()
+      line = ax.plot(x, y)
+      ```
+
+      ```{figure} #glue-a
+      ```
+
+      ```{figure} #glue-b
+      ```
+
+      ```{figure} #glue-c
+      ```
+    notes:
+      - line: 4
+        rule: glue-figure
+        message: ends with ";"
+      - line: 11
+        rule: glue-figure
+        message: ends with ";"
+  - title: A last line whose comment cannot be told apart gets a notice instead of a semicolon
+    source: |
+      ```{code-cell} ipython3
+      fig, ax = plt.subplots()
+      ax.legend()  # don't move
+      glue("a", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      :tags: [remove-output]
+      fig, ax = plt.subplots()
+      ax.legend()  # don't move
+      ```
+
+      ```{figure} #glue-a
+      ```
+    notices:
+      - line: 3
+        rule: glue-figure
+        message: end it with ";" by hand
+    notes:
+      - line: 7
+        rule: glue-figure
+        message: the figure shows it
+  - title: A cell whose tags hold a YAML comment fails when it needs remove-output
+    source: |
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]  # c
+      ---
+      fig = plt.figure()
+      glue("a", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+    failures:
+      - line: 3
+        rule: glue-figure
+        message: tags hold a "#"
+  - title: An indented glue import is left in place, with a notice
+    source: |
+      ```{code-cell} ipython3
+      try:
+          from myst_nb import glue
+      except ImportError:
+          pass
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      try:
+          from myst_nb import glue
+      except ImportError:
+          pass
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-a
+      :tags: [remove-output]
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-a
+      ```
+    notices:
+      - line: 3
+        rule: glue-figure
+        message: is indented
+  - title: A glued figure in a notebook fails with a message that says why
+    context:
+      path: page.ipynb
+      files: [page.ipynb]
+    source: |
+      ```{glue:figure} a
+      ```
+    failures:
+      - line: 1
+        rule: glue-figure
+        message: code cells, which the upgrade does not read
   - title: A glued figure whose display is not a literal True or False, or is positional, fails
     source: |
       ```{code-cell} ipython3
