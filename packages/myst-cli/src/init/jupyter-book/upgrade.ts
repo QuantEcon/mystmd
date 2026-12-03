@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { defined } from '../../utils/defined.js';
 import yaml from 'js-yaml';
 import type { Config } from 'myst-config';
-import { upgradeConfig, validateJupyterBookConfig } from './config.js';
+import { intersphinxReferences, upgradeConfig, validateJupyterBookConfig } from './config.js';
 import { upgradeTOC, validateSphinxExternalTOC } from './toc.js';
 import type { SyntaxUpgradePlan, UpgradeReport } from './syntax.js';
 import {
@@ -45,6 +45,9 @@ export async function planJupyterBookUpgrade(session: ISession): Promise<Jupyter
 
     // Update MyST configuration
     ({ site: config.site, project: config.project } = upgradeConfig(configData));
+    intersphinxReferences(configData.sphinx?.config?.intersphinx_mapping).warnings.forEach(
+      (warning) => session.log.warn(warning),
+    );
   }
 
   // Does TOC exist?
@@ -68,10 +71,11 @@ export async function planJupyterBookUpgrade(session: ISession): Promise<Jupyter
   );
   config.site.options.folders = true;
 
-  // Upgrade legacy syntax
+  // Upgrade legacy syntax, against the references myst.yml will have, so that
+  // a second run reads the same ones
   const syntax = await planProjectSyntaxUpgrade(session, {
     bibliography: bibliographyList(config.project?.bibliography),
-    intersphinx: mappingNames(configData?.sphinx?.config?.intersphinx_mapping),
+    intersphinx: mappingNames(config.project?.references),
   });
 
   return { config, syntax };

@@ -881,6 +881,59 @@ cases:
     failures:
       - line: 1
         rule: youtube
+  - title: A youtube video with content fails
+    source: |
+      ```{youtube} rZS2LGiurKY
+      A caption.
+      ```
+    failures:
+      - line: 1
+        rule: youtube
+        message: options or content
+  - title: A youtube argument that is not a video id fails
+    source: |
+      ```{youtube} https://youtu.be/rZS2LGiurKY
+      ```
+    failures:
+      - line: 1
+        rule: youtube
+        message: is not a video id
+  - title: '{only} with options fails'
+    source: |
+      ```{only} html
+      :class: note
+
+      Text.
+      ```
+    failures:
+      - line: 1
+        rule: only
+        message: with options
+  - title: '{only} inside another {only} fails'
+    source: |
+      ````{only} html
+      Text.
+
+      ```{only} latex
+      More.
+      ```
+      ````
+    failures:
+      - line: 1
+        rule: only
+        message: holding another {only}
+      - line: 4
+        rule: only
+        message: inside another {only}
+  - title: A scale that is not a number is skipped
+    source: |
+      ```{image} graph.png
+      :scale: half
+      ```
+    skips:
+      - line: 2
+        rule: image-scale
+        message: is not a number
   # proof-kind
   - title: A capitalised proof kind is lower-cased
     source: |
