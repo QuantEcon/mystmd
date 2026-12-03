@@ -28,6 +28,8 @@ type TestCase = {
   skips?: ExpectedIssue[];
   /** Each notice, with its line in the source; none when not given */
   notices?: ExpectedIssue[];
+  /** Each change that carries a note, with its line in the source; none when not given */
+  notes?: ExpectedIssue[];
 };
 
 const file = 'syntax.yml';
@@ -46,7 +48,7 @@ function expectIssues(actual: { line: number; rule: string; message: string }[],
 describe('upgradeSyntax', () => {
   test.each(cases.map((c): [string, TestCase] => [c.title, c]))(
     '%s',
-    async (_, { context, source, result, failures, skips, notices }) => {
+    async (_, { context, source, result, failures, skips, notices, notes }) => {
       const pageContext = { path: 'page.md', ...context };
       const sourceLines = source.split(/\r\n|\r|\n/);
       const resultLines = result?.split(/\r\n|\r|\n/);
@@ -59,6 +61,12 @@ describe('upgradeSyntax', () => {
       expectIssues(report.failures, failures as any);
       expectIssues(report.skips, skips as any);
       expectIssues(report.notices, notices as any);
+      expectIssues(
+        report.changes
+          .filter((change) => change.note)
+          .map((change) => ({ ...change, message: change.note! })),
+        notes as any,
+      );
       if (resultLines) {
         // Every rule is idempotent: the upgraded document upgrades to itself
         const again = createUpgradeReport();
@@ -90,6 +98,49 @@ describe('upgradeContent', () => {
     expect(report.changes.map(({ rule, line }) => ({ rule, line }))).toEqual([
       { rule: 'glossary', line: 1 },
       { rule: 'admonition-case', line: 8 },
+    ]);
+  });
+  // Not a case in syntax.yml: upgrading the result again would need the
+  // project's labels collected again, with the label the first figure added
+  test('takes the label made for a glued figure, for the figures after it', async () => {
+    const source = [
+      '```{code-cell} ipython3',
+      'fig = plt.figure()',
+      'glue("a.b", fig)',
+      '```',
+      '',
+      '```{code-cell} ipython3',
+      'fig = plt.figure()',
+      'glue("a-b", fig)',
+      '```',
+      '',
+      '```{glue:figure} a.b',
+      '```',
+      '',
+      '```{glue:figure} a-b',
+      '```',
+    ];
+    const report = createUpgradeReport();
+    const result = await upgradeContent([...source], { context: { path: 'page.md' }, report });
+    expect(result?.slice(0, 4)).toEqual([
+      '```{code-cell} ipython3',
+      ':label: glue-a-b',
+      'fig = plt.figure()',
+      '```',
+    ]);
+    expect(result?.slice(-5)).toEqual([
+      '```{figure} #glue-a-b',
+      '```',
+      '',
+      '```{glue:figure} a-b',
+      '```',
+    ]);
+    expect(report.failures).toMatchObject([
+      {
+        line: 14,
+        rule: 'glue-figure',
+        message: expect.stringContaining('glue-a-b is already taken'),
+      },
     ]);
   });
 });

@@ -15,6 +15,7 @@ import { getGithubUrl } from '../utils/github.js';
 import { checkFolderIsGit, checkIgnore } from '../utils/git.js';
 import type { JupyterBookUpgradePlan } from './jupyter-book/upgrade.js';
 import {
+  logUpgradeReport,
   planJupyterBookUpgrade,
   syntaxFailureError,
   writeJupyterBookUpgrade,
@@ -164,6 +165,7 @@ export async function init(session: ISession, opts: InitOptions) {
         session.log.error(`❌ An error occurred during Jupyter Book upgrade:\n\n${err}\n\n`);
         session.log.warn(`Ignoring Jupyter Book configuration!`);
       }
+      if (plan) logUpgradeReport(session, plan.syntax.report);
       // A rule that cannot convert a construct stops the upgrade: every
       // failure is reported, nothing is written, and the command fails
       if (plan?.syntax.report.failures.length) {
