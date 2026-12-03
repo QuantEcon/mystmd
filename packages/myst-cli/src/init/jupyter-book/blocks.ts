@@ -92,6 +92,21 @@ function scanRange(
 ) {
   let i = from;
   while (i < to) {
+    // An HTML comment that opens a line is an HTML block: it runs to the end
+    // of the line holding its `-->`, or to the end of its container, and no
+    // fence inside it opens a block
+    const comment = HTML_COMMENT_OPEN.exec(lines[i]);
+    if (comment) {
+      let end = i;
+      let searchFrom = comment[0].length;
+      while (end < to - 1 && !lines[end].includes('-->', searchFrom)) {
+        end += 1;
+        searchFrom = 0;
+      }
+      for (let k = i; k <= end; k++) doc.code[k] = true;
+      i = end + 1;
+      continue;
+    }
     const match = FENCE_OPEN.exec(lines[i]);
     if (!match) {
       i += 1;
@@ -165,19 +180,9 @@ export function scanDocument(lines: string[]): ScannedDocument {
     }
   }
   scanRange(lines, doc.frontmatterEnd, lines.length, undefined, doc);
-  // MyST comments are not prose either, nor is an HTML comment that opens a
-  // line: it runs to the end of the line holding its `-->`, as an HTML block does
-  let comment = false;
+  // MyST comments are not prose either (HTML comments are marked by scanRange)
   lines.forEach((line, index) => {
-    if (doc.code[index]) return;
-    if (!comment && /^\s*%/.test(line)) {
-      doc.code[index] = true;
-      return;
-    }
-    const open = comment ? 0 : HTML_COMMENT_OPEN.exec(line)?.[0].length;
-    if (open === undefined) return;
-    doc.code[index] = true;
-    comment = !line.includes('-->', open);
+    if (!doc.code[index] && !doc.fence[index] && /^\s*%/.test(line)) doc.code[index] = true;
   });
   return doc;
 }
