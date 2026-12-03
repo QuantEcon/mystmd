@@ -45,7 +45,8 @@ async function listProjectFiles(): Promise<string[]> {
   try {
     // Separated by NUL, so that git does not quote a name with non-ASCII characters
     const listed = await makeExecutable(
-      "git ls-files -z --cached --others --exclude-standard --exclude=_build/ --exclude=node_modules/ --exclude='.*'",
+      // Double quotes, which cmd.exe also takes as quotes
+      'git ls-files -z --cached --others --exclude-standard --exclude=_build/ --exclude=node_modules/ --exclude=".*"',
       null,
     )();
     files = [...new Set(listed.split('\0').filter((path) => !!path))];
