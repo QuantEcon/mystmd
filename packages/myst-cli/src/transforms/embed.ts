@@ -27,6 +27,7 @@ import { castSession } from '../session/cache.js';
 import type { MystData } from './crossReferences.js';
 import { fetchMystLinkData, fetchMystXRefData, nodesFromMystXRefData } from './crossReferences.js';
 import { fileFromSourceFolder, getSourceFolder } from './links.js';
+import { minifyOutputsNodes } from './outputs.js';
 
 function mutateEmbedNode(
   node: Embed,
@@ -99,6 +100,52 @@ function mutateEmbedNode(
   }
 }
 
+/**
+ * Whether the data of an output is still as the notebook holds it, not minified
+ *
+ * A text output that is minified again is left as it was, but a minified
+ * mime bundle holds objects in place of its strings, so it must not be.
+ */
+function isRawOutput(output: GenericNode): boolean {
+  const data = output.jupyter_data;
+  if (!data) return false;
+  if (data.output_type === 'stream' || data.output_type === 'error') return !data.hash;
+  return Object.values(data.data ?? {}).some(
+    (value: any) => typeof value !== 'object' || Array.isArray(value) || !value?.content_type,
+  );
+}
+
+/**
+ * Show the outputs an embed copies, even when their own page removes or folds them
+ *
+ * An embed shows what it embeds: a cell whose output is removed (the
+ * `remove-output` tag) or folded (`hide-output`) on its own page is shown,
+ * open, where it is embedded. Only `outputs` nodes are changed; removed code
+ * (`remove-input`) and removed cells (`remove-cell`) keep their visibility. A
+ * removed output was never minified on its own page, so it is minified here,
+ * to be written to the build with the other outputs of the embedding page; a
+ * folded one already was.
+ *
+ * This runs on the embed once it is filled in, so it changes what the embed
+ * shows, after `remove-input` has been applied. What is minified is decided by
+ * the data, not by visibility: an output embedded by its own identifier comes
+ * without its `outputs` node, and an embed copied from another page, while
+ * that page shows it, may already say `show` while its data is still raw.
+ */
+async function showEmbeddedOutputs(
+  session: ISession,
+  embed: GenericNode,
+  opts?: { minifyMaxCharacters?: number },
+) {
+  (selectAll('outputs', embed) as GenericNode[]).forEach((outputs) => {
+    if (outputs.visibility === 'remove' || outputs.visibility === 'hide') {
+      outputs.visibility = 'show';
+    }
+  });
+  const raw = (selectAll('output', embed) as GenericNode[]).filter(isRawOutput);
+  if (raw.length) await minifyOutputsNodes(session, [{ type: 'outputs', children: raw }], opts);
+}
+
 function targetsToTarget(targets: GenericNode[]): GenericNode {
   if (targets.length === 1) return copyNode(targets[0]);
   return { type: 'block', children: copyNode(targets) };
@@ -113,10 +160,12 @@ export async function embedTransform(
   file: string,
   dependencies: Dependency[],
   state: IReferenceStateResolver,
+  opts?: { minifyMaxCharacters?: number },
 ) {
   const references = Object.values(castSession(session).$externalReferences);
   const mystTransformer = new MystTransformer(references);
   const embedNodes = selectAll('embed', mdast) as Embed[];
+  const showOutputs: Embed[] = [];
   await Promise.all(
     embedNodes.map(async (node) => {
       const vfile = state.vfile;
@@ -216,7 +265,8 @@ export async function embedTransform(
       const pageMdast = cache.$getMdast(stateProvider.filePath)?.post?.mdast;
       if (!pageMdast) return;
       let targetNodes: GenericNode[];
-      if (stateProvider.getFileTarget(identifier)) {
+      const isFileTarget = !!stateProvider.getFileTarget(identifier);
+      if (isFileTarget) {
         targetNodes = pageMdast.children;
       } else {
         targetNodes = selectMdastNodes(pageMdast, identifier).nodes;
@@ -226,6 +276,11 @@ export async function embedTransform(
         return;
       }
       const target = targetsToTarget(targetNodes);
+      // The embed of a single node, such as a cell, shows its outputs; a page or
+      // a section, which may hold many cells, is embedded as it is
+      if (!isFileTarget && targetNodes.length === 1 && !node['remove-output']) {
+        showOutputs.push(node);
+      }
       if (!(state as MultiPageReferenceResolver).states) {
         // Single page case - we do not need to update urls/dependencies
         mutateEmbedNode(node, target);
@@ -253,6 +308,10 @@ export async function embedTransform(
       if (!dependencies.map((dep) => dep.url).includes(url)) dependencies.push(source);
     }),
   );
+  // Outputs are shown once every local embed is filled in: minifying waits, and
+  // an embed is filled in without waiting, so that a later embed that copies it
+  // finds it filled
+  await Promise.all(showOutputs.map((node) => showEmbeddedOutputs(session, node, opts)));
   // If a figure contains a single embed node, move the source info to the figure and lift
   // the embed children, eliminating the embed node.
   const containerNodes = selectAll('container', mdast) as Container[];
