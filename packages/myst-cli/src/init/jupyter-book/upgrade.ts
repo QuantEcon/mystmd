@@ -46,7 +46,9 @@ export async function planJupyterBookUpgrade(session: ISession): Promise<Jupyter
     // Update MyST configuration
     ({ site: config.site, project: config.project } = upgradeConfig(configData));
     intersphinxReferences(configData.sphinx?.config?.intersphinx_mapping).warnings.forEach(
-      (warning) => session.log.warn(warning),
+      (warning) => {
+        session.log.warn(warning);
+      },
     );
   }
 
