@@ -35,11 +35,28 @@ export async function transformOutputsToCache(
   opts?: { minifyMaxCharacters?: number },
 ) {
   const outputsNodes = selectAll('outputs', mdast) as GenericNode[];
+  await minifyOutputsNodes(
+    session,
+    // Ignore outputs that are hidden
+    outputsNodes.filter((outputs) => outputs.visibility !== 'remove'),
+    opts,
+  );
+}
+
+/**
+ * Minify the content of the given outputs nodes, and cache it on the session
+ *
+ * Large content is replaced by a hash, so that it is written with the other
+ * outputs of the page.
+ */
+export async function minifyOutputsNodes(
+  session: ISession,
+  outputsNodes: GenericNode[],
+  opts?: { minifyMaxCharacters?: number },
+) {
   const cache = castSession(session);
   await Promise.all(
     outputsNodes
-      // Ignore outputs that are hidden
-      .filter((outputs) => outputs.visibility !== 'remove')
       // Pull out children
       .map((outputs) => outputs.children as Output[])
       .flat()
@@ -85,6 +102,13 @@ export function transformFilterOutputStreams(
     const tags: string[] = Array.isArray(block.data?.tags) ? block.data.tags : [];
     const blockRemoveStderr = tags.includes('remove-stderr');
     const blockRemoveStdout = tags.includes('remove-stdout');
+    // A removed output is not shown on its own page, so removing its matplotlib
+    // string there needs no message
+    const removedOutputs = new Set(
+      (selectAll('outputs', block) as GenericNode[])
+        .filter((outputs) => outputs.visibility === 'remove')
+        .flatMap((outputs) => outputs.children ?? []),
+    );
     const outputs = selectAll('output', block) as GenericNode[];
     outputs
       .filter((output) => {
@@ -136,11 +160,17 @@ export function transformFilterOutputStreams(
           Object.keys(data.data).length === 1 &&
           data.data['text/plain']
         ) {
-          const content = data.data['text/plain'].content;
+          // A removed output is not minified (see transformOutputsToCache), so
+          // its text may still be a string or a list of lines
+          const text = data.data['text/plain'];
+          const content =
+            typeof text === 'string' || Array.isArray(text) ? ensureString(text) : text.content;
           if (!stringIsMatplotlibOutput(content)) return false;
           const doRemove = mpl.includes('remove');
-          const doWarn = mpl.includes('warn');
-          const doError = mpl.includes('error');
+          // A removed output that keeps its string is still reported: it may be embedded
+          const silent = doRemove && removedOutputs.has(output);
+          const doWarn = !silent && mpl.includes('warn');
+          const doError = !silent && mpl.includes('error');
           if (doWarn || doError) {
             (doError ? fileError : fileWarn)(
               vfile,
