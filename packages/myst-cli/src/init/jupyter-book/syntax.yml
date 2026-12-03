@@ -281,6 +281,59 @@ cases:
       <div id="qe-notebook-header"></div>
       ```
       ````
+  - title: A notebook header inside an HTML comment is left untouched
+    source: |
+      <!--
+      ```{raw} jupyter
+      <div id='qe-notebook-header'>logo</div>
+      ```
+      -->
+      # Title
+  - title: A code cell inside an HTML comment is left untouched, and one after it is upgraded
+    source: |
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+
+      u(2.0)
+      ```
+      -->
+
+      ```{code-cell} ipython3
+      :hide-output: false
+
+      u(1.0)
+      ```
+    result: |
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+
+      u(2.0)
+      ```
+      -->
+
+      ```{code-cell} ipython3
+      u(1.0)
+      ```
+  - title: An HTML comment left open runs to the end of the page
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      See {doc}`page`.
+
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    result: |
+      See [](./page.md).
+
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
   # cite-parenthetical
   - title: Plain {cite} becomes {cite:p}, in prose, directive bodies and footnotes
     source: |
@@ -831,6 +884,59 @@ cases:
     failures:
       - line: 1
         rule: youtube
+  - title: A youtube video with content fails
+    source: |
+      ```{youtube} rZS2LGiurKY
+      A caption.
+      ```
+    failures:
+      - line: 1
+        rule: youtube
+        message: options or content
+  - title: A youtube argument that is not a video id fails
+    source: |
+      ```{youtube} https://youtu.be/rZS2LGiurKY
+      ```
+    failures:
+      - line: 1
+        rule: youtube
+        message: is not a video id
+  - title: '{only} with options fails'
+    source: |
+      ```{only} html
+      :class: note
+
+      Text.
+      ```
+    failures:
+      - line: 1
+        rule: only
+        message: with options
+  - title: '{only} inside another {only} fails'
+    source: |
+      ````{only} html
+      Text.
+
+      ```{only} latex
+      More.
+      ```
+      ````
+    failures:
+      - line: 1
+        rule: only
+        message: holding another {only}
+      - line: 4
+        rule: only
+        message: inside another {only}
+  - title: A scale that is not a number is skipped
+    source: |
+      ```{image} graph.png
+      :scale: half
+      ```
+    skips:
+      - line: 2
+        rule: image-scale
+        message: is not a number
   # proof-kind
   - title: A capitalised proof kind is lower-cased
     source: |

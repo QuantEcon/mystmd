@@ -113,4 +113,27 @@ describe('myst upgrade', () => {
     await upgrade(new Session(), { syntaxOnly: true, backup: false });
     expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See [](./café.md).\n');
   });
+
+  it('carries the intersphinx mapping into myst.yml, so that a second run passes', async () => {
+    inProject({
+      ...BOOK,
+      '_config.yml':
+        'title: A book\nsphinx:\n  config:\n    intersphinx_mapping:\n      numpy: [https://numpy.org/doc/stable, null]\n',
+      'intro.md': '# Intro\n\nSee {any}`numpy.array`.\n',
+    });
+    await upgrade(new Session(), { backup: false });
+    expect(fs.readFileSync('myst.yml', 'utf-8')).toContain('url: https://numpy.org/doc/stable');
+    await upgrade(new Session(), { backup: false });
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('# Intro\n\nSee {any}`numpy.array`.\n');
+  });
+
+  it('finds a page not yet added to git, and leaves out the files git ignores', async () => {
+    inProject({ 'intro.md': 'See {doc}`new`.\n', '.gitignore': '_build/\n' });
+    execSync('git init -q && git add -A', { cwd: dir });
+    fs.mkdirSync('_build');
+    inProject({ 'new.md': '# New\n', '_build/old.md': 'See {doc}`gone`.\n' });
+    await upgrade(new Session(), { syntaxOnly: true, backup: false });
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See [](./new.md).\n');
+    expect(fs.readFileSync('_build/old.md', 'utf-8')).toBe('See {doc}`gone`.\n');
+  });
 });

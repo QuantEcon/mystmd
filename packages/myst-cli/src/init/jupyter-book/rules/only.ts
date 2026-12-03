@@ -9,9 +9,10 @@ function reindent(line: string, indent: string) {
   return line.startsWith(indent) ? line : `${indent}${line.trimStart()}`;
 }
 
-function hasAncestor(block: Block, name: string) {
+/** Whether an ancestor of `block` is `ancestor`, or is a directive of that name */
+function hasAncestor(block: Block, ancestor: Block | string) {
   for (let parent = block.parent; parent; parent = parent.parent) {
-    if (parent.name === name) return true;
+    if (typeof ancestor === 'string' ? parent.name === ancestor : parent === ancestor) return true;
   }
   return false;
 }
@@ -30,6 +31,11 @@ export const onlyDirective: UpgradeRule = {
       .forEach((block) => {
         if (hasAncestor(block, 'only')) {
           api.fail(block.open, `{only} inside another {only}: rewrite it by hand`);
+          return;
+        }
+        // Unwrapped, the outer one would leave the inner one to a second run
+        if (api.doc.blocks.some((other) => other.name === 'only' && hasAncestor(other, block))) {
+          api.fail(block.open, `{only} holding another {only}: rewrite it by hand`);
           return;
         }
         const format = block.argument.trim();
