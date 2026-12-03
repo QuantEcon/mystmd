@@ -34,14 +34,19 @@ const IGNORED_PATHS = ['**/_build/**', '**/node_modules/**', '**/.git/**'];
 /**
  * Every file in the project, relative to the working directory, with `/` separators
  *
- * Git-tracked files are preferred, to ignore build outputs; otherwise the
- * directory is globbed.
+ * In a git repository, the files git does not ignore, tracked or not (a page
+ * not yet added is still a page), so that build outputs are left out;
+ * otherwise the directory is globbed.
  */
 async function listProjectFiles(): Promise<string[]> {
   let files: string[];
   try {
     // Separated by NUL, so that git does not quote a name with non-ASCII characters
-    files = (await makeExecutable('git ls-files -z', null)()).split('\0').filter((path) => !!path);
+    const listed = await makeExecutable(
+      'git ls-files -z --cached --others --exclude-standard',
+      null,
+    )();
+    files = [...new Set(listed.split('\0').filter((path) => !!path))];
   } catch (error) {
     // Fall back on globbing
     files = await glob('**/*', { nodir: true, ignore: IGNORED_PATHS });

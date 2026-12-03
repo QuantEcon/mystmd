@@ -100,4 +100,14 @@ describe('myst upgrade', () => {
     await upgrade(new Session(), { syntaxOnly: true, backup: false });
     expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See [](./café.md).\n');
   });
+
+  it('finds a page not yet added to git, and leaves out the files git ignores', async () => {
+    inProject({ 'intro.md': 'See {doc}`new`.\n', '.gitignore': '_build/\n' });
+    execSync('git init -q && git add -A', { cwd: dir });
+    fs.mkdirSync('_build');
+    inProject({ 'new.md': '# New\n', '_build/old.md': 'See {doc}`gone`.\n' });
+    await upgrade(new Session(), { syntaxOnly: true, backup: false });
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See [](./new.md).\n');
+    expect(fs.readFileSync('_build/old.md', 'utf-8')).toBe('See {doc}`gone`.\n');
+  });
 });

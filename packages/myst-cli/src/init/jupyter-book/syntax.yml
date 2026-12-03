@@ -278,6 +278,59 @@ cases:
       <div id="qe-notebook-header"></div>
       ```
       ````
+  - title: A notebook header inside an HTML comment is left untouched
+    source: |
+      <!--
+      ```{raw} jupyter
+      <div id='qe-notebook-header'>logo</div>
+      ```
+      -->
+      # Title
+  - title: A code cell inside an HTML comment is left untouched, and one after it is upgraded
+    source: |
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+
+      u(2.0)
+      ```
+      -->
+
+      ```{code-cell} ipython3
+      :hide-output: false
+
+      u(1.0)
+      ```
+    result: |
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+
+      u(2.0)
+      ```
+      -->
+
+      ```{code-cell} ipython3
+      u(1.0)
+      ```
+  - title: An HTML comment left open runs to the end of the page
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      See {doc}`page`.
+
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    result: |
+      See [](./page.md).
+
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
   # cite-parenthetical
   - title: Plain {cite} becomes {cite:p}, in prose, directive bodies and footnotes
     source: |
