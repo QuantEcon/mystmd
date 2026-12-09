@@ -1,4 +1,5 @@
 ---
+'myst-spec': patch
 'myst-directives': minor
 'myst-cli': minor
 ---

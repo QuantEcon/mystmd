@@ -397,12 +397,19 @@ describe('propagateBlockDataToCode: alt and width', () => {
     propagateBlockDataToCode(new Session(), new VFile(''), mdast);
     expect(block.children[0].children[1].width).toBe('300px');
   });
+  it('gives a placeholder image the same width', () => {
+    const mdast = cell({ placeholder: 'static.png', width: 500, alt: 'A plot' });
+    propagateBlockDataToCode(new Session(), new VFile(''), mdast);
+    const placeholder = outputs(mdast).children[0];
+    expect(placeholder).toMatchObject({ type: 'image', placeholder: true, width: '500px' });
+    expect(outputs(mdast).width).toBe('500px');
+  });
   it('ignores an empty alt, an empty or invalid width, and a cell without outputs', () => {
     const mdast = cell({ alt: ' ', width: '' });
     propagateBlockDataToCode(new Session(), new VFile(''), mdast);
     expect(outputs(mdast).alt).toBeUndefined();
     expect(outputs(mdast).width).toBeUndefined();
-    for (const width of [0, -10, Number.NaN, ['500px']]) {
+    for (const width of [0, -10, Number.NaN, '0', ' 0.0 ', ['500px']]) {
       const other = cell({ width });
       propagateBlockDataToCode(new Session(), new VFile(''), other);
       expect(outputs(other).width).toBeUndefined();

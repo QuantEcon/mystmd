@@ -209,7 +209,7 @@ In this case, the placeholder will replace _any_ output from the cell in static 
 ### Alternative text for accessibility
 
 Adding alternative text to images allows you to provide context for the image for readers with assistive technologies, or unreliable internet connections.
-By default, Jupyter does not support alternative text for image outputs, but you can use MyST to add alternative text with the {myst:directive}`figure` directive.
+Jupyter itself has no alternative text for image outputs. In MyST, give a code cell an `alt` option (see [](#code-cell:alt-width)), or embed its output with the {myst:directive}`figure` directive and its `alt` option.
 See [](figures.md) for more details.
 
 Using the {myst:directive}`figure` directive allows you to set one or more captions for your figures, which serve accessibility purposes as well.

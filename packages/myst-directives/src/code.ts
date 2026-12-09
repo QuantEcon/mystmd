@@ -242,7 +242,7 @@ export const codeCellDirective: DirectiveSpec = {
     },
     width: {
       type: String,
-      doc: 'The width of the image outputs of the cell, in CSS units, for example `50%` or `300px`.',
+      doc: 'The width of the image outputs of the cell, in CSS units, for example `50%` or `300px`; a bare number is in pixels.',
     },
     tags: {
       type: String,

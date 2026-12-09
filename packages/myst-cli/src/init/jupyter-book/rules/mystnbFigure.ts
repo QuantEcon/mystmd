@@ -1,15 +1,8 @@
 import yaml from 'js-yaml';
 import type { UpgradeIssue, UpgradeRule } from '../rule.js';
 import { excerpt } from '../rule.js';
+import { outputWidth as widthValue } from '../../../transforms/code.js';
 import { codeCells, optionEntries } from './options.js';
-
-/** A MyST-NB width as a code-cell `width`: a bare number is in pixels, as in Sphinx */
-function widthValue(value: unknown): string | undefined {
-  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return `${value}px`;
-  if (typeof value !== 'string' || !value.trim()) return undefined;
-  const width = value.trim();
-  return /^\d+(\.\d+)?$/.test(width) ? `${width}px` : width;
-}
 
 function yamlLine(key: string, value: string, indent: string): string[] {
   return yaml
@@ -153,6 +146,6 @@ export function mystnbCodeCellFailure(
   return {
     line: 1,
     rule: mystnbFigure.name,
-    message: `mystnb ${keys.join(', ') || 'metadata'} on a notebook's code cell cannot be converted: the upgrade rewrites only a notebook's markdown cells, and mystmd does not read mystnb metadata; give the cell label, caption, width and alt metadata instead`,
+    message: `mystnb ${keys.join(', ') || 'metadata'} on a notebook's code cell cannot be converted: the upgrade rewrites only a notebook's markdown cells, and mystmd does not read mystnb metadata (it reads a code cell's own label, caption, width and alt metadata)`,
   };
 }

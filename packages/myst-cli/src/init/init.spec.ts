@@ -247,7 +247,7 @@ describe('myst upgrade', () => {
         line: 1,
         rule: 'mystnb-figure',
         message: expect.stringMatching(
-          /^mystnb figure\.caption, figure\.name .*width and alt metadata instead/,
+          /^mystnb figure\.caption, figure\.name .*own label, caption, width and alt metadata/,
         ),
       },
       {
@@ -255,7 +255,7 @@ describe('myst upgrade', () => {
         cell: 3,
         line: 1,
         rule: 'mystnb-figure',
-        message: expect.stringMatching(/^mystnb code_prompt_show .*width and alt metadata instead/),
+        message: expect.stringMatching(/^mystnb code_prompt_show .*does not read mystnb metadata/),
       },
     ]);
   });
