@@ -36,18 +36,14 @@
   },
   "dependencies": {
     "js-yaml": "^4.1.0",
-    "mdast-util-gfm-footnote": "^2.1.0",
-    "mdast-util-gfm-table": "^2.0.0",
-    "mdast-util-to-markdown": "^2.2.0",
-    "myst-common": "^1.7.6",
-    "myst-frontmatter": "^1.7.6",
+    "myst-common": "^1.13.0",
+    "myst-frontmatter": "^1.13.0",
     "myst-spec": "^0.0.7",
-    "myst-spec-ext": "^1.10.0",
-    "myst-to-md": "^1.0.15",
+    "myst-spec-ext": "^1.13.0",
+    "myst-to-md": "^1.1.0",
     "unified": "^11.0.5",
     "unist-util-select": "^5.1.0",
-    "vfile": "^6.0.3",
-    "vfile-reporter": "^8.1.1"
+    "vfile": "^6.0.3"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
