@@ -122,9 +122,11 @@ export async function planProjectSyntaxUpgrade(
     return ext == '.md' || ext == '.ipynb';
   });
   // A document that cannot be read fails on its own, so that every one is
-  // reported; a file git still lists but that is gone from disk is skipped
+  // reported; a file git still lists but that is gone from disk is skipped,
+  // and is no file of the project
   const report = createUpgradeReport();
   const documents: DocumentSource[] = [];
+  const missing = new Set<string>();
   const read = await Promise.all(
     documentPaths.map((path) => readDocument(path).catch((error: Error) => error)),
   );
@@ -132,6 +134,7 @@ export async function planProjectSyntaxUpgrade(
     const file = documentPaths[index];
     if (doc instanceof Error) {
       if ((doc as NodeJS.ErrnoException).code === 'ENOENT') {
+        missing.add(file);
         report.notices.push({
           file,
           line: 1,
@@ -165,12 +168,13 @@ export async function planProjectSyntaxUpgrade(
     });
   });
   const sortedLabels = [...labels].sort();
+  const presentFiles = files.filter((path) => !missing.has(path));
 
   const pending: SyntaxUpgradePlan['pending'] = [];
   for (const doc of documents) {
     const context: UpgradeContext = {
       path: doc.path,
-      files,
+      files: presentFiles,
       labels: sortedLabels,
       bibliography: opts.bibliography,
       intersphinx: opts.intersphinx,
@@ -279,6 +283,7 @@ const LEGACY_RULES: UpgradeRule[] = [
         [...lines],
         (line, before, after) => api.change(line, before, after),
         unread,
+        (line, message) => api.fail(line, message),
       );
       if (result) api.replace(0, lines.length, result);
     },
@@ -286,8 +291,10 @@ const LEGACY_RULES: UpgradeRule[] = [
   {
     name: 'admonition-case',
     run(lines, api) {
-      const result = upgradeNotes([...lines], (line, before, after) =>
-        api.change(line, before, after),
+      const result = upgradeNotes(
+        [...lines],
+        (line, before, after) => api.change(line, before, after),
+        (line, message) => api.fail(line, message),
       );
       if (result) api.replace(0, lines.length, result);
     },
@@ -425,7 +432,11 @@ export async function upgradeContent(
 const admonitionPattern =
   /^(attention|caution|danger|error|important|hint|note|seealso|tip|warning)$/;
 
-function upgradeNotes(documentLines: string[], onChange?: ChangeCallback): string[] | undefined {
+function upgradeNotes(
+  documentLines: string[],
+  onChange?: ChangeCallback,
+  onFail?: (line: number, message: string) => void,
+): string[] | undefined {
   const data = documentLines.join('\n');
   const mdast = mystParse(data);
 
@@ -450,9 +461,17 @@ function upgradeNotes(documentLines: string[], onChange?: ChangeCallback): strin
       // Replace it with :::{foo} or ```{foo}
       (_, prefix, name) => `${prefix}{${name.toLowerCase()}}`,
     );
-    // A fence that is indented or quoted is not matched: it is left as it is,
-    // and no change is reported
-    if (newLine === documentLines[start - 1]) return;
+    // A fence that is indented or quoted is not matched: mystmd matches names
+    // exactly, so the admonition would be an unknown directive, and it fails
+    if (newLine === documentLines[start - 1]) {
+      const name = (node as any).name as string;
+      onFail?.(
+        start - 1,
+        `{${name}} is not a directive mystmd knows, and its fence is indented or quoted, ` +
+          `so it cannot be rewritten: write {${name.toLowerCase()}}`,
+      );
+      return;
+    }
     onChange?.(start - 1, documentLines[start - 1], newLine);
     documentLines[start - 1] = newLine;
     didUpgrade = true;
@@ -470,21 +489,35 @@ function upgradeGlossary(
   documentLines: string[],
   onChange?: ChangeCallback,
   skip?: Set<number>,
+  onFail?: (line: number, message: string) => void,
 ): string[] | undefined {
   const data = documentLines.join('\n');
   const mdast = mystParse(data);
   const glossaryNodes = selectAll('mystDirective[name=glossary]', mdast);
+  const original = [...documentLines];
 
   // Track the edit point
   let editOffset = 0;
   let didUpgrade = false;
   for (const node of glossaryNodes) {
+    const open = node.position!.start.line - 1;
     // A glossary opened on a line to skip (0-based) is left alone
-    if (skip?.has(node.position!.start.line - 1)) continue;
+    if (skip?.has(open)) continue;
     const nodeLines = ((node as any).value as string).split(SPLIT_PATTERN);
 
     // A glossary that is already a MyST definition list is left alone
     if (nodeLines.some((line) => /^:\s/.test(line))) continue;
+
+    // A glossary whose fence is indented (in a list item, say) fails, and is
+    // left alone: its new lines would fall out of the indentation
+    if (/^\s/.test(original[open])) {
+      onFail?.(
+        open,
+        '{glossary} is indented, so it cannot be rewritten: move it out of the list or ' +
+          'indentation, or rewrite its terms as a MyST definition list by hand',
+      );
+      continue;
+    }
 
     // TODO: assert span items
 
