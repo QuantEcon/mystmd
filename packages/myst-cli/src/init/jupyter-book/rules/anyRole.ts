@@ -1,6 +1,7 @@
 import type { UpgradeRule } from '../rule.js';
 import { relativeUrl, resolveDocument } from './docLinks.js';
 import { escapeLinkText, explicitTitle, rewriteRoles } from './inline.js';
+import { needsRef } from './labelLinks.js';
 
 /**
  * A dotted Python name, which Sphinx looks up in the inventories without a
@@ -14,7 +15,7 @@ function isPythonObject(target: string): boolean {
 
 /**
  * `{any}`label`` becomes `[](#label)`, and `{any}`text <label>`` `[text](#label)`
- * (or `{ref}`, for a label with a space)
+ * (or `{ref}`, for a label that a URL cannot carry as written, such as one with a space)
  *
  * When the project's labels are known, a target is resolved in this order:
  * - a label of the project (matched case-insensitively) is converted;
@@ -61,10 +62,9 @@ export const anyRole: UpgradeRule = {
         }
         return undefined;
       }
-      // mystmd matches a link's URL to a label as written, and a URL cannot
-      // carry a space (`<#My Figure>` is `#My%20Figure`), so such a label is
+      // A label that a URL cannot carry as written (a space, `é`, `%`) is
       // referenced with `{ref}`, which takes the same content
-      if (/[\s()<>]/.test(target)) return `{ref}${role.raw.slice('{any}'.length)}`;
+      if (needsRef(target)) return `{ref}${role.raw.slice('{any}'.length)}`;
       return `[${text === undefined ? '' : escapeLinkText(text)}](#${target})`;
     });
   },

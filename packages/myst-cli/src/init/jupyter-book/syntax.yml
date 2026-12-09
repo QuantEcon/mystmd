@@ -773,6 +773,31 @@ cases:
       Text <!-- see [the section](no-such-target) --> and [a](lbl).
     result: |
       Text <!-- see [the section](no-such-target) --> and [a](#lbl).
+  - title: A link to a label that markdown-it would percent-encode in a URL becomes {ref}
+    context:
+      files: [page.md]
+      labels:
+        - café-eq
+        - x[1]
+        - 50%
+        - a|b
+        - lbl
+    source: |
+      See [the equation](café-eq), [](x[1]), [half](50%) and [either](a|b),
+      with [a](lbl) in the same paragraph.
+    result: |
+      See {ref}`the equation <café-eq>`, {ref}`x[1]`, {ref}`half <50%>` and {ref}`either <a|b>`,
+      with [a](#lbl) in the same paragraph.
+  - title: A link to such a label fails when its text is not plain
+    context:
+      files: [page.md]
+      labels: [café-eq]
+    source: |
+      See [the *demand* curve](café-eq).
+    failures:
+      - line: 1
+        rule: label-links
+        message: needs {ref}
   # only
   - title: '{only} html becomes its body, {only} latex is deleted'
     source: |
@@ -1119,6 +1144,18 @@ cases:
       See {any}`My Figure` and {any}`the figure <My Figure>`.
     result: |
       See {ref}`My Figure` and {ref}`the figure <My Figure>`.
+  - title: '{any} to a label that markdown-it would percent-encode in a URL becomes {ref}'
+    context:
+      labels:
+        - café-eq
+        - x[1]
+        - 50%
+        - a|b
+        - say"hi
+    source: |
+      See {any}`café-eq`, {any}`the element <x[1]>`, {any}`50%`, {any}`a|b` and {any}`say"hi`.
+    result: |
+      See {ref}`café-eq`, {ref}`the element <x[1]>`, {ref}`50%`, {ref}`a|b` and {ref}`say"hi`.
   # bibliography-argument
   - title: The bibliography argument is dropped
     context:
