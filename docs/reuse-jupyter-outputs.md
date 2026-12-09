@@ -66,6 +66,26 @@ print("Hello world!")
 ```
 ````
 
+(code-cell:alt-width)=
+
+### Alt text and width of a cell's images
+
+A code cell's `alt` and `width` options apply to the images it outputs: `alt` gives them alternative text, and `width` sets their width in CSS units, such as `50%` or `300px` (a bare number is in pixels). They travel with the cell's outputs, so an embed of the cell keeps them, and static exports such as PDF and LaTeX size the image by them.
+
+````{code} python
+:filename: myfile.md, code-cell in a Markdown file
+```{code-cell} python
+:label: fig-random-walk
+:caption: A Gaussian random walk
+:alt: A line that wanders up and down around zero
+:width: 80%
+
+plt.plot(np.cumsum(rng.standard_normal(200)))
+```
+````
+
+In a notebook, set them in the cell's metadata (`"alt"`, `"width"`) or with `#| alt:` and `#| width:` comments. On a website, whether the theme shows them depends on its renderer for notebook outputs.
+
 ## Cross Reference a Cell
 
 Any labeled Jupyter cell can be referred to using the standard [cross-reference](./cross-references.md) syntax of Markdown links.

@@ -246,7 +246,9 @@ describe('myst upgrade', () => {
         cell: 2,
         line: 1,
         rule: 'mystnb-figure',
-        message: expect.stringMatching(/^mystnb figure\.caption, figure\.name .*width and alt metadata instead/),
+        message: expect.stringMatching(
+          /^mystnb figure\.caption, figure\.name .*width and alt metadata instead/,
+        ),
       },
       {
         file: 'page.ipynb',
