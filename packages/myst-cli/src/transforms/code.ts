@@ -18,11 +18,12 @@ const IPYTHON_MAGIC = /^%%/;
  * Read the source of each code cell that names a file with `load`
  *
  * The `{code-cell}` directive keeps the path as `load` on its code node. The
- * path is relative to the page (`file`), or to the project root when it starts
- * with `/`. The file's contents replace the cell's source, so they are shown
- * and executed; the file becomes a dependency of the page, so a watched build
- * reruns when it changes. A file that cannot be read is an error, and the
- * cell keeps its own source (usually none).
+ * path is relative to the page (`file`), also for a cell in a file pulled in
+ * with `{include}`, or to the project root when it starts with `/`. The file's
+ * contents (with line endings made `\n` and a byte-order mark dropped) replace
+ * the cell's source, so they are shown and executed; the file becomes a
+ * dependency of the page. A file that cannot be read is an error, and the cell
+ * keeps its own source (usually none).
  */
 export function loadCodeCellSources(
   session: ISession,
@@ -30,29 +31,37 @@ export function loadCodeCellSources(
   mdast: GenericParent,
   vfile: VFile,
 ) {
-  const nodes = (selectAll('code', mdast) as GenericNode[]).filter(
-    (node) => typeof node.load === 'string',
-  );
-  nodes.forEach((node) => {
-    const load = (node.load as string).trim();
-    delete node.load;
-    const fullFile = path.resolve(
-      getSourceFolder(load, file, session.sourcePath()),
-      load.replace(/^\//, ''),
+  const blocks = selectAll('block', mdast) as GenericNode[];
+  blocks.forEach((block) => {
+    const nodes = (selectAll('code', block) as GenericNode[]).filter(
+      (node) => typeof node.load === 'string',
     );
-    let content: string;
-    try {
-      if (!fs.statSync(fullFile).isFile()) throw new Error('not a file');
-      content = fs.readFileSync(fullFile).toString();
-    } catch {
-      fileError(vfile, `code-cell "load" file not found: "${load}" (looked for ${fullFile})`, {
-        node,
-        ruleId: RuleId.codeCellLoads,
-      });
-      return;
-    }
-    session.store.dispatch(watch.actions.addLocalDependency({ path: file, dependency: fullFile }));
-    node.value = content.replace(/\s+$/, '');
+    nodes.forEach((node) => {
+      const load = (node.load as string).trim();
+      delete node.load;
+      const fullFile = path.resolve(
+        path.join(getSourceFolder(load, file, session.sourcePath()), load),
+      );
+      let content: string;
+      try {
+        if (!fs.statSync(fullFile).isFile()) throw new Error('not a file');
+        content = fs.readFileSync(fullFile).toString();
+      } catch {
+        fileError(vfile, `code-cell "load" file not found: "${load}" (looked for ${fullFile})`, {
+          // The code node has no position; its cell does
+          node: block,
+          ruleId: RuleId.codeCellLoads,
+        });
+        return;
+      }
+      session.store.dispatch(
+        watch.actions.addLocalDependency({ path: file, dependency: fullFile }),
+      );
+      node.value = content
+        .replace(/^\uFEFF/, '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/\s+$/, '');
+    });
   });
 }
 

@@ -39,6 +39,17 @@ describe('code-cell load', () => {
     expect(code.load).toBe('helpers/model.py');
     expect(code.value).toBe('');
   });
+  test('is an error when it names no file', () => {
+    for (const src of [
+      '```{code-cell} python\n:load:\n```',
+      '```{code-cell} python\n---\nload: ""\n---\n```',
+    ]) {
+      const vfile = new VFile();
+      const mdast = mystParse(src, { vfile });
+      expect(vfile.messages.map((m) => [m.ruleId, m.fatal])).toEqual([['code-cell-loads', true]]);
+      expect((mdast as any).children[0].children[0].children[0].load).toBeUndefined();
+    }
+  });
   test('warns when the cell also has a body', () => {
     const vfile = new VFile();
     mystParse('```{code-cell} python\n:load: helpers/model.py\n\nx = 1\n```', { vfile });

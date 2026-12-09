@@ -258,7 +258,15 @@ export const codeCellDirective: DirectiveSpec = {
       value: (data.body ?? '') as string,
       ...getCodeBlockOptions(data, vfile),
     };
-    if (data.options?.load) {
+    // An empty option is dropped before here; the directive node still has it
+    const rawOptions = (data.node as GenericNode).options as Record<string, unknown> | undefined;
+    const loadGiven = data.options?.load !== undefined || rawOptions?.load !== undefined;
+    if (loadGiven && !String(data.options?.load ?? '').trim()) {
+      fileError(vfile, 'code-cell "load" option names no file', {
+        node: data.node,
+        ruleId: RuleId.codeCellLoads,
+      });
+    } else if (data.options?.load) {
       // Read in myst-cli (`loadCodeCellSources`), which has the file system
       (code as GenericNode).load = data.options.load;
       if (code.value.trim()) {
