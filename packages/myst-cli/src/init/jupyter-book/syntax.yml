@@ -143,3 +143,2997 @@ cases:
 
       - foo
       :::
+  # doc-links
+  - title: '{doc} with a plain target becomes a link to the file'
+    context:
+      path: page.md
+      files: [page.md, intro.md, math.md]
+    source: |
+      See {doc}`intro` and {doc}`the maths <math>`.
+    result: |
+      See [](./intro.md) and [the maths](./math.md).
+  - title: '{doc} resolves relative to the page, or from the root with a leading slash'
+    context:
+      path: part/one.md
+      files: [part/one.md, part/two.md, intro.md, other/three.ipynb]
+    source: |
+      {doc}`two`, {doc}`/intro`, {doc}`../other/three` and {doc}`text <../intro>`
+    result: |
+      [](./two.md), [](../intro.md), [](../other/three.ipynb) and [text](../intro.md)
+  - title: '{doc} inside a directive body and spanning lines'
+    context:
+      path: page.md
+      files: [page.md, intro.md]
+    source: |
+      :::{note}
+      This is on the {doc}`introduction
+      page <intro>`.
+      :::
+    result: |
+      :::{note}
+      This is on the [introduction
+      page](./intro.md).
+      :::
+  - title: '{doc} already converted to a link is left alone'
+    context:
+      path: page.md
+      files: [page.md, intro.md]
+    source: |
+      See [](./intro.md) and [the intro](./intro.md).
+  - title: '{doc} in code, inline code and comments is left untouched'
+    context:
+      path: page.md
+      files: [page.md, intro.md]
+    source: |
+      Write ``{doc}`intro` `` to link; the `{doc}` role is gone.
+
+      % {doc}`intro`
+
+      ```python
+      "{doc}`intro`"
+      ```
+
+      ```{code-cell} ipython3
+      s = "{doc}`intro`"
+      ```
+  - title: '{doc} to another project through intersphinx is skipped'
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      See {doc}`optimal transport <tools:opt_transport>`.
+    skips:
+      - line: 1
+        rule: doc-links
+        message: tools:opt_transport
+  - title: '{doc} to a document that does not exist fails'
+    context:
+      path: page.md
+      files: [page.md, missing.txt]
+    source: |
+      See {doc}`missing`.
+    failures:
+      - line: 1
+        rule: doc-links
+        message: missing
+  - title: '{doc} inside an HTML comment is left untouched, and one after it is converted'
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      <!-- See {doc}`missing`. -->
+
+      <!--
+      See {doc}`missing`.
+
+      Or {doc}`missing`.
+      -->
+
+      Text <!-- {doc}`missing` --> then {doc}`page`.
+    result: |
+      <!-- See {doc}`missing`. -->
+
+      <!--
+      See {doc}`missing`.
+
+      Or {doc}`missing`.
+      -->
+
+      Text <!-- {doc}`missing` --> then [](./page.md).
+  - title: An HTML comment written <!--> or <!---> ends where it starts, and hides nothing after it
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      <!-->
+      See {doc}`page`.
+
+      <!-- -->
+
+      <!--->
+      Then {cite}`a`.
+
+      <!-- -->
+
+      Inline <!--> {cite}`b` <!-- --> and <!---> {cite}`c` <!-- -->.
+    result: |
+      <!-->
+      See [](./page.md).
+
+      <!-- -->
+
+      <!--->
+      Then {cite:p}`a`.
+
+      <!-- -->
+
+      Inline <!--> {cite:p}`b` <!-- --> and <!---> {cite:p}`c` <!-- -->.
+  - title: '{doc} after a "!" becomes a link, not an image'
+    context:
+      path: page.md
+      files: [page.md, intro.md]
+    source: |
+      Wow!{doc}`intro` and !{doc}`the intro <intro>`, but not \!{doc}`intro`.
+    result: |
+      Wow\![](./intro.md) and \![the intro](./intro.md), but not \![](./intro.md).
+  - title: '{doc} text that ends in a backslash, or holds brackets, keeps the link whole'
+    context:
+      path: page.md
+      files: [page.md, intro.md]
+    source: |
+      See {doc}`C:\ <intro>`, {doc}`a [b] <intro>` and {doc}`c\\] <intro>`.
+    result: |
+      See [C:\\](./intro.md), [a \[b\]](./intro.md) and [c\\\]](./intro.md).
+  # notebook-header
+  - title: Notebook logo header in a raw html block is deleted with the blank line below it
+    source: |
+      (intro)=
+      ```{raw} html
+      <div id="qe-notebook-header" align="right" style="text-align:right;">
+              <a href="https://quantecon.org/" title="quantecon.org">QuantEcon</a>
+      </div>
+      ```
+
+      # Introduction
+    result: |
+      (intro)=
+      # Introduction
+  - title: Notebook logo header in a raw jupyter block is deleted
+    source: |
+      ```{raw} jupyter
+      <div id='qe-notebook-header'>logo</div>
+      ```
+      # Title
+    result: |
+      # Title
+  - title: Document without a notebook logo header is left alone
+    source: |
+      (intro)=
+      # Introduction
+  - title: A raw block that is not the header is left to the raw-html rule
+    source: |
+      ```{raw} latex
+      \newpage
+      ```
+    failures:
+      - line: 1
+        rule: raw-html
+  - title: A notebook header shown inside a code block is left untouched
+    source: |
+      ````markdown
+      ```{raw} html
+      <div id="qe-notebook-header"></div>
+      ```
+      ````
+  - title: A notebook header inside an HTML comment is left untouched
+    source: |
+      <!--
+      ```{raw} jupyter
+      <div id='qe-notebook-header'>logo</div>
+      ```
+      -->
+      # Title
+  - title: A code cell inside an HTML comment is left untouched, and one after it is upgraded
+    source: |
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+
+      u(2.0)
+      ```
+      -->
+
+      ```{code-cell} ipython3
+      :hide-output: false
+
+      u(1.0)
+      ```
+    result: |
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+
+      u(2.0)
+      ```
+      -->
+
+      ```{code-cell} ipython3
+      u(1.0)
+      ```
+  - title: An HTML comment left open inside a directive runs to the end of the directive
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      :::{note}
+      <!--
+      See {doc}`gone`.
+      :::
+
+      See {doc}`page`.
+    result: |
+      :::{note}
+      <!--
+      See {doc}`gone`.
+      :::
+
+      See [](./page.md).
+  - title: An HTML comment left open runs to the end of the page
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      See {doc}`page`.
+
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    result: |
+      See [](./page.md).
+
+      <!--
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+  # code blocks, as mystmd's parser finds them
+  - title: A fence opened on the line of a list item is code, and its closing fence opens nothing
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      1. ```python
+         x = 1
+         ```
+
+      See {doc}`page` and {cite}`a`.
+
+      ```
+      {cite}`key`
+      ```
+
+      Then {cite}`b`.
+    result: |
+      1. ```python
+         x = 1
+         ```
+
+      See [](./page.md) and {cite:p}`a`.
+
+      ```
+      {cite}`key`
+      ```
+
+      Then {cite:p}`b`.
+  - title: '{doc} to a missing page after a fence opened on the line of a list item fails'
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      - ```python
+        x = 1
+        ```
+
+      See {doc}`missing`.
+    failures:
+      - line: 5
+        rule: doc-links
+        message: missing
+  - title: Indented code is code, so no role in it is rewritten or failed
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      Write a reference as:
+
+          See {doc}`missing` and {cite}`key`.
+
+      Then {cite}`a`.
+    result: |
+      Write a reference as:
+
+          See {doc}`missing` and {cite}`key`.
+
+      Then {cite:p}`a`.
+  - title: A code cell shown as indented code is left untouched
+    source: |
+      A cell is written:
+
+          ```{code-cell} ipython3
+          :hide-output: false
+          :tags: [no-execute]
+
+          u(2.0)
+          ```
+  - title: 'A code cell indented by a tab is code, so its :hide-output: true does not fail'
+    source: "Text\n\n\t```{code-cell} ipython3\n\t:hide-output: true\n\t```\n"
+  - title: Indented code in a list item, and code in a blockquote, are code
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      - Write:
+
+            {cite}`key` and {doc}`missing`
+
+      - Then {cite}`a`.
+
+      > ```
+      > {cite}`quoted`
+      > ```
+    result: |
+      - Write:
+
+            {cite}`key` and {doc}`missing`
+
+      - Then {cite:p}`a`.
+
+      > ```
+      > {cite}`quoted`
+      > ```
+  - title: Indented code in the body of a directive mystmd does not know is code
+    source: |
+      ```{exercise}
+      :label: ex-1
+
+      Run:
+
+          {cite}`key`
+
+      and cite {cite}`a`.
+      ```
+    result: |
+      ```{exercise}
+      :label: ex-1
+
+      Run:
+
+          {cite}`key`
+
+      and cite {cite:p}`a`.
+      ```
+  - title: A fence in indented code does not close the directive around it
+    source: |
+      ```{note}
+      Write:
+
+          ```
+
+      Then {cite}`a`.
+      ```
+
+      After {cite}`b`.
+    result: |
+      ```{note}
+      Write:
+
+          ```
+
+      Then {cite:p}`a`.
+      ```
+
+      After {cite:p}`b`.
+  - title: An unnamed colon fence is code, as mystmd parses it
+    source: |
+      :::
+      {cite}`key`
+      :::
+  - title: A code cell in a list item is still upgraded
+    source: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         :hide-output: false
+
+         u(2.0)
+         ```
+    result: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         u(2.0)
+         ```
+  - title: A directive opened on the line of a list item fails, and its closing fence hides nothing
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      1. ```{code-cell} ipython3
+         :hide-output: true
+         x = "{cite}`key`"
+         ```
+
+      See {doc}`missing` and {cite}`a`.
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    result: |
+      1. ```{code-cell} ipython3
+         :hide-output: true
+         x = "{cite}`key`"
+         ```
+
+      See {doc}`missing` and {cite:p}`a`.
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    failures:
+      - line: 1
+        rule: unread-directive
+        message: list item
+      - line: 9
+        rule: hide-output-false
+      - line: 6
+        rule: doc-links
+        message: missing
+  - title: A code cell or a raw block in a blockquote fails, as rules act on them
+    source: |
+      > ```{code-cell} ipython3
+      > :hide-output: false
+      > x = 1
+      > ```
+
+      > ```{raw} html
+      > <div id="qe-notebook-header"></div>
+      > ```
+    failures:
+      - line: 1
+        rule: unread-directive
+        message: '{code-cell} is opened on the line of a list item or in a blockquote'
+      - line: 6
+        rule: unread-directive
+        message: '{raw}'
+  - title: A maths block in a blockquote passes, as no rule acts on it, and its body is code
+    source: |
+      > ```{math}
+      > :label: rate
+      >
+      > x = {cite}`a`
+      > ```
+
+      See {cite}`b`.
+    result: |
+      > ```{math}
+      > :label: rate
+      >
+      > x = {cite}`a`
+      > ```
+
+      See {cite:p}`b`.
+  - title: A note in a blockquote or on the line of a list item passes, and its body is upgraded
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      > ```{note}
+      > See {doc}`missing` and {cite}`a`.
+      > ```
+
+      1. ```{note}
+         Also {cite}`b`.
+         ```
+
+      Then {cite}`c`.
+    result: |
+      > ```{note}
+      > See {doc}`missing` and {cite:p}`a`.
+      > ```
+
+      1. ```{note}
+         Also {cite:p}`b`.
+         ```
+
+      Then {cite:p}`c`.
+    failures:
+      - line: 2
+        rule: doc-links
+        message: missing
+  - title: A note left open passes, and the code cell in it hides nothing after it
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      :::{note}
+      ```{code-cell} ipython3
+      :hide-output: false
+
+      u(1.0)
+      ```
+
+      See {doc}`missing` and {cite}`a`.
+    result: |
+      :::{note}
+      ```{code-cell} ipython3
+      u(1.0)
+      ```
+
+      See {doc}`missing` and {cite:p}`a`.
+    failures:
+      - line: 8
+        rule: doc-links
+        message: missing
+  - title: Code in a directive body with --- after YAML options is found where it is
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      ````{note}
+      ---
+      class: dropdown
+      ---
+      Text
+
+      ```python
+      x
+      ```
+
+      After the code {cite}`a` and {doc}`missing`.
+
+      ---
+
+      More {cite}`b`.
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+      ````
+    result: |
+      ````{note}
+      ---
+      class: dropdown
+      ---
+      Text
+
+      ```python
+      x
+      ```
+
+      After the code {cite:p}`a` and {doc}`missing`.
+
+      ---
+
+      More {cite:p}`b`.
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+      ````
+    failures:
+      - line: 18
+        rule: hide-output-false
+      - line: 11
+        rule: doc-links
+        message: missing
+  - title: A directive in a directive body with --- after YAML options is found where it is
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      ````{note}
+      ---
+      class: dropdown
+      ---
+      Text
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+
+      After {cite}`a` and {doc}`missing`.
+
+      ---
+
+      More.
+      ````
+    result: |
+      ````{note}
+      ---
+      class: dropdown
+      ---
+      Text
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+
+      After {cite:p}`a` and {doc}`missing`.
+
+      ---
+
+      More.
+      ````
+    failures:
+      - line: 8
+        rule: hide-output-false
+      - line: 11
+        rule: doc-links
+        message: missing
+  - title: A code cell left open in a list item fails, and hides nothing after the list
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         x = 1
+
+      Para.
+
+      ```python
+      y
+      ```
+
+      After {doc}`missing` and {cite}`a`.
+    result: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         x = 1
+
+      Para.
+
+      ```python
+      y
+      ```
+
+      After {doc}`missing` and {cite:p}`a`.
+    failures:
+      - line: 3
+        rule: unread-directive
+        message: '{code-cell} has no closing fence'
+      - line: 12
+        rule: doc-links
+        message: missing
+  - title: A glossary in a blockquote or on the line of a list item fails, and is left as it is
+    source: |
+      > :::{glossary}
+      > foo
+      >   bar
+      > :::
+
+      1. :::{glossary}
+         baz
+           qux
+         :::
+
+      See {cite}`a`.
+    result: |
+      > :::{glossary}
+      > foo
+      >   bar
+      > :::
+
+      1. :::{glossary}
+         baz
+           qux
+         :::
+
+      See {cite:p}`a`.
+    failures:
+      - line: 1
+        rule: unread-directive
+        message: '{glossary}'
+      - line: 6
+        rule: unread-directive
+        message: '{glossary}'
+  - title: A glossary indented in a list item fails, and is left as it is
+    source: |
+      1. Terms:
+
+         :::{glossary}
+         foo
+           bar
+         :::
+
+      See {cite}`a`.
+    result: |
+      1. Terms:
+
+         :::{glossary}
+         foo
+           bar
+         :::
+
+      See {cite:p}`a`.
+    failures:
+      - line: 3
+        rule: glossary
+        message: indented
+  - title: A directive written inside a code cell is code, and does not fail
+    source: |
+      ```{code-cell} ipython3
+      s = """
+      > ```{raw} html
+      """
+      ```
+  - title: A directive name with spaces in its braces is read as mystmd reads it
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      ```{note }
+      See {doc}`missing` and {cite}`a`.
+      ```
+
+      ```{ code-cell } ipython3
+      :tags: [skip-execution, no-execute]
+      x = 1
+      ```
+    result: |
+      ```{note }
+      See {doc}`missing` and {cite:p}`a`.
+      ```
+
+      ```{ code-cell } ipython3
+      :tags: [skip-execution]
+      x = 1
+      ```
+    failures:
+      - line: 2
+        rule: doc-links
+        message: missing
+  - title: Code indented with tabs in a list item or a blockquote is found where it is
+    context:
+      path: page.md
+      files: [page.md]
+    source: "1. ```python\n\tx = {cite}`a`\n   ```\n\nAfter {doc}`missing` and {cite}`b`.\n\n- Item:\n\n\t\tsee {doc}`other` and {cite}`c`\n\n>\t\tsee {cite}`d`\n"
+    result: "1. ```python\n\tx = {cite}`a`\n   ```\n\nAfter {doc}`missing` and {cite:p}`b`.\n\n- Item:\n\n\t\tsee {doc}`other` and {cite}`c`\n\n>\t\tsee {cite}`d`\n"
+    failures:
+      - line: 5
+        rule: doc-links
+        message: missing
+  - title: A fence in an HTML block after a code cell left open in a list item opens nothing
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         x = 1
+
+      <div>
+      ```
+      </div>
+
+      After {doc}`missing` and {cite}`a`.
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    result: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         x = 1
+
+      <div>
+      ```
+      </div>
+
+      After {doc}`missing` and {cite:p}`a`.
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    failures:
+      - line: 3
+        rule: unread-directive
+      - line: 13
+        rule: hide-output-false
+      - line: 10
+        rule: doc-links
+        message: missing
+  - title: The closing fence of a later code cell still closes it after a code cell left open
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         x = 1
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+
+      After {doc}`missing`.
+    failures:
+      - line: 3
+        rule: unread-directive
+      - line: 7
+        rule: hide-output-false
+      - line: 10
+        rule: doc-links
+        message: missing
+  - title: A glossary or admonition the parser misplaces in a body with --- after its options fails
+    source: |
+      ````{note}
+      ---
+      class: dropdown
+      ---
+      Text
+
+      :::{glossary}
+      foo
+        The foo.
+      bar
+        The bar.
+      :::
+      After the glossary.
+
+      ```{Tip}
+      A tip.
+      ```
+
+      ---
+
+      More.
+      ````
+    failures:
+      - line: 8
+        rule: glossary
+        message: cannot be read
+      - line: 16
+        rule: admonition-case
+        message: cannot be read
+  # cite-parenthetical
+  - title: Plain {cite} becomes {cite:p}, in prose, directive bodies and footnotes
+    source: |
+      As shown by {cite}`russell2004`, and {cite}`a,b`.
+
+      :::{note}
+      A note {cite}`north1989`.
+      :::
+
+      [^fn]: A footnote {cite}`kuznets1939`.
+    result: |
+      As shown by {cite:p}`russell2004`, and {cite:p}`a,b`.
+
+      :::{note}
+      A note {cite:p}`north1989`.
+      :::
+
+      [^fn]: A footnote {cite:p}`kuznets1939`.
+  - title: Citations that are already explicit are left alone
+    source: |
+      {cite:p}`a`, {cite:t}`b`, {cite:ps}`c` and {cite:alp}`d`.
+  - title: '{cite} in code fences, nested fences and inline code is left untouched'
+    source: |
+      Citations use `{cite}` and ``{cite}`key` ``.
+
+      ```{note}
+      ~~~python
+      "{cite}`key`"
+      ~~~
+      ```
+
+      ```python
+      {cite}`key`
+      ```
+  # hide-output-false
+  - title: ':hide-output: false as the only option is deleted with its blank line'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output: false
+
+      u(2.0)
+      ```
+    result: |
+      ```{code-cell} ipython3
+      u(2.0)
+      ```
+  - title: ':hide-output: false beside another option keeps the other'
+    source: |
+      ```{code-cell} ipython3
+      :tags: [hide-input]
+      :hide-output: false
+
+      u(2.0)
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :tags: [hide-input]
+
+      u(2.0)
+      ```
+  - title: 'hide-output: false in a YAML option block is deleted'
+    source: |
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]
+      hide-output: false
+      ---
+      u(2.0)
+      ```
+    result: |
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]
+      ---
+      u(2.0)
+      ```
+  - title: 'hide-output: false as the only key of a YAML option block takes the block with it'
+    source: |
+      ```{code-cell} ipython3
+      ---
+      hide-output: false
+      ---
+      u(2.0)
+      ```
+    result: |
+      ```{code-cell} ipython3
+      u(2.0)
+      ```
+  - title: 'hide-output: False and FALSE are deleted, as option lines and YAML keys'
+    source: |
+      ```{code-cell} ipython3
+      :tags: [hide-input]
+      :hide-output: False
+
+      u(2.0)
+      ```
+
+      ```{code-cell} ipython3
+      :tags: [hide-input]
+      :hide-output: FALSE
+
+      u(3.0)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]
+      hide-output: False
+      ---
+      u(4.0)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]
+      hide-output: FALSE
+      ---
+      u(5.0)
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :tags: [hide-input]
+
+      u(2.0)
+      ```
+
+      ```{code-cell} ipython3
+      :tags: [hide-input]
+
+      u(3.0)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]
+      ---
+      u(4.0)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]
+      ---
+      u(5.0)
+      ```
+  - title: 'hide-output: false with a trailing comment in a YAML option block is deleted'
+    source: |
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]
+      hide-output: false  # shown, as in Jupyter Book
+      ---
+      u(2.0)
+      ```
+    result: |
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]
+      ---
+      u(2.0)
+      ```
+  - title: 'A code cell without hide-output is left alone'
+    source: |
+      ```{code-cell} ipython3
+      :tags: [hide-output]
+
+      u(2.0)
+      ```
+  - title: ':hide-output: in prose, code and other directives is left untouched'
+    source: |
+      Write `:hide-output: false` on a cell.
+
+      ```{code-block} python
+      :hide-output: false
+      ```
+
+      ```python
+      :hide-output: false
+      ```
+  - title: ':hide-output: with any other value fails'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output: true
+
+      u(2.0)
+      ```
+    failures:
+      - line: 2
+        rule: hide-output-false
+        message: '"true"'
+  - title: ':hide-output: with a quoted, empty or other false-like value fails'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output: 'false'
+
+      u(2.0)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      hide-output: "false"
+      ---
+      u(3.0)
+      ```
+
+      ```{code-cell} ipython3
+      :hide-output:
+
+      u(4.0)
+      ```
+
+      ```{code-cell} ipython3
+      :hide-output: no
+
+      u(5.0)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      hide-output: off  # not false
+      ---
+      u(6.0)
+      ```
+    failures:
+      - line: 2
+        rule: hide-output-false
+        message: "'false'"
+      - line: 9
+        rule: hide-output-false
+      - line: 15
+        rule: hide-output-false
+      - line: 21
+        rule: hide-output-false
+        message: '"no"'
+      - line: 28
+        rule: hide-output-false
+  - title: ':hide-output:false with no space is deleted, and :hide-output:true fails'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output:false
+      u(2.0)
+      ```
+
+      ```{code-cell} ipython3
+      :hide-output:true
+      u(2.0)
+      ```
+    result: |
+      ```{code-cell} ipython3
+      u(2.0)
+      ```
+
+      ```{code-cell} ipython3
+      :hide-output:true
+      u(2.0)
+      ```
+    failures:
+      - line: 7
+        rule: hide-output-false
+  - title: 'A code cell left open at the end of the page is upgraded too'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output: false
+
+      u(2.0)
+    result: |
+      ```{code-cell} ipython3
+      u(2.0)
+  - title: ':hide-output: true on a code cell left open at the end of the page fails'
+    source: |
+      ```{code-cell} ipython3
+      :hide-output: true
+
+      u(2.0)
+    failures:
+      - line: 2
+        rule: hide-output-false
+  # no-execute-tag
+  - title: The no-execute tag is removed from the tags
+    source: |
+      ```{code-cell} ipython3
+      :tags: [no-execute, hide-output]
+
+      print("runs")
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :tags: [hide-output]
+
+      print("runs")
+      ```
+  - title: The only no-execute tag takes the option, and the blank line, with it
+    source: |
+      ```{code-cell} ipython3
+      :tags: [no-execute]
+
+      print("runs")
+      ```
+    result: |
+      ```{code-cell} ipython3
+      print("runs")
+      ```
+  - title: The no-execute tag in a YAML option block, as a flow list and as a block list
+    source: |
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input, "no-execute"]
+      ---
+      a = 1
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags:
+        - no-execute
+        - hide-output
+      ---
+      b = 2
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags:
+        - no-execute
+      ---
+      c = 3
+      ```
+    result: |
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]
+      ---
+      a = 1
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags:
+        - hide-output
+      ---
+      b = 2
+      ```
+
+      ```{code-cell} ipython3
+      c = 3
+      ```
+  - title: A code cell without the no-execute tag is left alone
+    source: |
+      ```{code-cell} ipython3
+      :tags: [hide-output, skip-execution]
+
+      print("runs")
+      ```
+  - title: A no-execute class on a code block, and the tag in prose, are left untouched
+    source: |
+      A cell tagged `no-execute`:
+
+      ```{code-block} python3
+      :class: no-execute
+      jv = JVWorker(grid_size=25)
+      ```
+  - title: Glossary already in MyST form is left alone
+    source: |
+      :::{glossary}
+      foo
+      : bar
+
+      baz
+      : {term}`foo`
+      :::
+  # label-links
+  - title: A link to a bare label becomes a link to the target
+    context:
+      files: [page.md]
+      labels: [a-section-target, eq:demand]
+    source: |
+      See [the section](a-section-target) and [the demand curve](eq:demand).
+    result: |
+      See [the section](#a-section-target) and [the demand curve](#eq:demand).
+  - title: Links that already name a target, a file, a path or a URL are left alone
+    context:
+      files: [page.md, intro.md, data/table.csv]
+      labels: [a-section-target]
+    source: |
+      [a](#a-section-target), [b](./intro.md), [c](data/table.csv), [d](https://quantecon.org),
+      [e](mailto:contact@quantecon.org), [f](doi:10.1000/182), [g](missing.pdf) and
+      ![an image](graph.png). Maths is not a link: $[0, 1](x)$, and nor is code: `[x](y)`.
+  - title: A bare link to a document without its extension is skipped
+    context:
+      files: [page.md, intro.md]
+      labels: [a-section-target]
+    source: |
+      See [the introduction](intro).
+    skips:
+      - line: 1
+        rule: label-links
+  - title: A bare link that is neither a target nor a file fails
+    context:
+      files: [page.md]
+      labels: [a-section-target]
+    source: |
+      Text.
+
+      See [the section](no-such-target).
+    failures:
+      - line: 3
+        rule: label-links
+        message: no-such-target
+  - title: An escaped dollar is not maths, so a link after it is still found
+    context:
+      files: [page.md]
+      labels: [lbl]
+    source: |
+      It pays \$1 if [a](lbl) holds, and $[0, 1](x)$ is maths.
+    result: |
+      It pays \$1 if [a](#lbl) holds, and $[0, 1](x)$ is maths.
+  - title: A link inside an HTML comment is left untouched
+    context:
+      files: [page.md]
+      labels: [lbl]
+    source: |
+      Text <!-- see [the section](no-such-target) --> and [a](lbl).
+    result: |
+      Text <!-- see [the section](no-such-target) --> and [a](#lbl).
+  - title: A link to a label that markdown-it would percent-encode in a URL becomes {ref}
+    context:
+      files: [page.md]
+      labels:
+        - café-eq
+        - x[1]
+        - 50%
+        - a|b
+        - lbl
+    source: |
+      See [the equation](café-eq), [](x[1]), [half](50%) and [either](a|b),
+      with [a](lbl) in the same paragraph.
+    result: |
+      See {ref}`the equation <café-eq>`, {ref}`x[1]`, {ref}`half <50%>` and {ref}`either <a|b>`,
+      with [a](#lbl) in the same paragraph.
+  - title: A link to such a label fails when its text is not plain
+    context:
+      files: [page.md]
+      labels: [café-eq]
+    source: |
+      See [the *demand* curve](café-eq).
+    failures:
+      - line: 1
+        rule: label-links
+        message: needs {ref}
+  # only
+  - title: '{only} html becomes its body, {only} latex is deleted'
+    source: |
+      Before.
+
+      ```{only} html
+      The HTML text, with {cite}`key`.
+      ```
+
+      ```{only} latex
+      The LaTeX text.
+      ```
+
+      After.
+    result: |
+      Before.
+
+      The HTML text, with {cite:p}`key`.
+
+      After.
+  - title: '{only} latex deleted between two lines leaves a blank line, so that they stay apart'
+    source: |
+      A paragraph.
+      ```{only} latex
+      The LaTeX text.
+      ```
+      Another paragraph.
+
+      | a | b |
+      |---|---|
+      | 1 | 2 |
+      ```{only} latex
+      A note for the PDF.
+      ```
+      Text after the table.
+    result: |
+      A paragraph.
+
+      Another paragraph.
+
+      | a | b |
+      |---|---|
+      | 1 | 2 |
+
+      Text after the table.
+  - title: '{only} html inside another directive keeps the indentation of the content'
+    source: |
+      :::{note}
+      Text
+      ```{only} html
+      <img src="graph.png" width="300">
+      ```
+      :::
+    result: |
+      :::{note}
+      Text
+
+      <img src="graph.png" width="300">
+
+      :::
+  - title: Content without {only} is left alone
+    source: |
+      The HTML text.
+  - title: '{only} with another expression fails'
+    source: |
+      ```{only} html or epub
+      Text.
+      ```
+
+      ```{only} not latex
+      Text.
+      ```
+    failures:
+      - line: 1
+        rule: only
+        message: html or epub
+      - line: 5
+        rule: only
+  - title: '{only} html in a list item keeps its body in the item'
+    source: |
+      1. First item
+
+         ```{only} html
+         Shown on the web.
+         ```
+
+      2. Second item
+    result: |
+      1. First item
+
+         Shown on the web.
+
+      2. Second item
+  - title: What fails inside an unwrapped {only} html is reported at its own line
+    context:
+      files: [page.md]
+    source: |
+      Text.
+        ```{only} html
+
+        See {doc}`missing`.
+      And {doc}`gone`.
+        ```
+      More text.
+    result: |
+      Text.
+
+        See {doc}`missing`.
+        And {doc}`gone`.
+
+      More text.
+    failures:
+      - line: 4
+        rule: doc-links
+        message: missing
+      - line: 5
+        rule: doc-links
+        message: gone
+  # image-scale
+  - title: A scale on a figure or an image becomes a width
+    source: |
+      ```{figure} graph.png
+      :scale: 40%
+
+      Scaled to 40 per cent.
+      ```
+
+      ```{image} graph.png
+      :align: center
+      :scale: 60
+      ```
+    result: |
+      ```{figure} graph.png
+      :width: 40%
+
+      Scaled to 40 per cent.
+      ```
+
+      ```{image} graph.png
+      :align: center
+      :width: 60%
+      ```
+  - title: A figure with a width is left alone
+    source: |
+      ```{figure} graph.png
+      :width: 40%
+      ```
+  - title: A scale beside a width is left untouched
+    source: |
+      ```{image} graph.png
+      :scale: 50
+      :width: 300px
+      ```
+    skips:
+      - line: 2
+        rule: image-scale
+  # youtube
+  - title: A bare youtube video becomes an iframe
+    source: |
+      ```{youtube} rZS2LGiurKY
+      ```
+    result: |
+      ```{iframe} https://www.youtube.com/embed/rZS2LGiurKY
+      ```
+  - title: An iframe is left alone
+    source: |
+      ```{iframe} https://www.youtube.com/embed/rZS2LGiurKY
+      ```
+  - title: A youtube video with options fails
+    source: |
+      ```{youtube} rZS2LGiurKY
+      :width: 100%
+      ```
+    failures:
+      - line: 1
+        rule: youtube
+  - title: A youtube video with content fails
+    source: |
+      ```{youtube} rZS2LGiurKY
+      A caption.
+      ```
+    failures:
+      - line: 1
+        rule: youtube
+        message: options or content
+  - title: A youtube argument that is not a video id fails
+    source: |
+      ```{youtube} https://youtu.be/rZS2LGiurKY
+      ```
+    failures:
+      - line: 1
+        rule: youtube
+        message: is not a video id
+  - title: '{only} with options fails'
+    source: |
+      ```{only} html
+      :class: note
+
+      Text.
+      ```
+    failures:
+      - line: 1
+        rule: only
+        message: with options
+  - title: '{only} inside another {only} fails'
+    source: |
+      ````{only} html
+      Text.
+
+      ```{only} latex
+      More.
+      ```
+      ````
+    failures:
+      - line: 1
+        rule: only
+        message: holding another {only}
+      - line: 4
+        rule: only
+        message: inside another {only}
+  - title: A scale that is not a number is skipped
+    source: |
+      ```{image} graph.png
+      :scale: half
+      ```
+    skips:
+      - line: 2
+        rule: image-scale
+        message: is not a number
+  - title: A decimal scale, or a scale beside a height, is skipped
+    source: |
+      ```{image} graph.png
+      :scale: 0.5
+      ```
+
+      ```{figure} graph.png
+      :height: 200px
+      :scale: 50%
+      ```
+    skips:
+      - line: 2
+        rule: image-scale
+        message: is not a whole percentage
+      - line: 7
+        rule: image-scale
+        message: a scale and a height
+  - title: A scale beside a figwidth, the alias of width, is skipped
+    source: |
+      ```{figure} graph.png
+      :figwidth: 300px
+      :scale: 50%
+      ```
+    skips:
+      - line: 3
+        rule: image-scale
+        message: a scale and a width
+  # proof-kind
+  - title: A capitalised proof kind is lower-cased
+    source: |
+      ```{prf:Theorem} Perron-Frobenius Theorem
+      :label: perron-frobenius
+
+      Text.
+      ```
+
+      :::{PRF:Lemma}
+      Text.
+      :::
+    result: |
+      ```{prf:theorem} Perron-Frobenius Theorem
+      :label: perron-frobenius
+
+      Text.
+      ```
+
+      :::{prf:lemma}
+      Text.
+      :::
+  - title: A lower-case proof kind is left alone
+    source: |
+      ```{prf:theorem}
+      Text.
+      ```
+  - title: An unknown capitalised proof kind is left untouched
+    source: |
+      ```{prf:Notation}
+      Text.
+      ```
+    skips:
+      - line: 1
+        rule: proof-kind
+  # any-role
+  - title: '{any} becomes a link to the label'
+    context:
+      labels: [a-section-target]
+    source: |
+      We have met {any}`the section above <a-section-target>` and {any}`a-section-target`.
+    result: |
+      We have met [the section above](#a-section-target) and [](#a-section-target).
+  - title: A link to a label is left alone
+    context:
+      labels: [a-section-target]
+    source: |
+      We have met [the section above](#a-section-target).
+  - title: '{any} to something that is not a label is left untouched'
+    context:
+      labels: [a-section-target]
+      intersphinx: [numpy]
+    source: |
+      See {any}`numpy.array`, {any}`~numpy.linalg.norm` and {any}`a.b.c`.
+    skips:
+      - line: 1
+        rule: any-role
+        message: intersphinx
+      - line: 1
+        rule: any-role
+        message: ~numpy.linalg.norm
+      - line: 1
+        rule: any-role
+        message: a.b.c
+  - title: '{any} to a path or a file name that is not in the project fails, with a mapping too'
+    context:
+      labels: [a-section-target]
+      intersphinx: [numpy]
+    source: |
+      See {any}`../missing`, {any}`./typo` and {any}`the page <missing.md>`.
+    failures:
+      - line: 1
+        rule: any-role
+        message: ../missing
+      - line: 1
+        rule: any-role
+        message: ./typo
+      - line: 1
+        rule: any-role
+        message: missing.md
+  - title: '{any} with the prefix of an inventory in the intersphinx mapping is skipped'
+    context:
+      labels: [a-section-target]
+      intersphinx: [intro, numpy]
+    source: |
+      See {any}`the introduction <intro:about_py>`.
+    skips:
+      - line: 1
+        rule: any-role
+        message: intro:about_py
+  - title: '{any} to a document of the project becomes a link to the file'
+    context:
+      path: part/page.md
+      files: [part/page.md, part/other.md, intro.md, notebook.ipynb]
+      labels: [a-section-target]
+    source: |
+      See {any}`the other page <other>`, {any}`/intro` and {any}`../notebook`.
+    result: |
+      See [the other page](./other.md), [](../intro.md) and [](../notebook.ipynb).
+  - title: '{any} already converted to a file link is left alone'
+    context:
+      path: part/page.md
+      files: [part/page.md, part/other.md, intro.md]
+      labels: [a-section-target]
+    source: |
+      See [the other page](./other.md) and [](../intro.md).
+  - title: '{any} to an unknown label fails'
+    context:
+      labels: [a-section-target]
+      intersphinx: [numpy]
+    source: |
+      See {any}`a-missing-target`.
+    failures:
+      - line: 1
+        rule: any-role
+        message: a-missing-target
+  - title: '{any} to a dotted target fails when the project has no intersphinx mapping'
+    context:
+      labels: [a-section-target]
+    source: |
+      See {any}`numpy.array`.
+    failures:
+      - line: 1
+        rule: any-role
+        message: numpy.array
+  - title: '{any} with a prefix that is not in the intersphinx mapping fails'
+    context:
+      labels: [a-section-target]
+      intersphinx: [numpy]
+    source: |
+      See {any}`pyprog:about_py`.
+    failures:
+      - line: 1
+        rule: any-role
+        message: '"pyprog" is not in its intersphinx mapping'
+  - title: '{any} to a label with a space becomes {ref}, which mystmd resolves'
+    context:
+      labels: [My Figure]
+    source: |
+      See {any}`My Figure` and {any}`the figure <My Figure>`.
+    result: |
+      See {ref}`My Figure` and {ref}`the figure <My Figure>`.
+  - title: '{any} to a label that markdown-it would percent-encode in a URL becomes {ref}'
+    context:
+      labels:
+        - café-eq
+        - x[1]
+        - 50%
+        - a|b
+        - say"hi
+    source: |
+      See {any}`café-eq`, {any}`the element <x[1]>`, {any}`50%`, {any}`a|b` and {any}`say"hi`.
+    result: |
+      See {ref}`café-eq`, {ref}`the element <x[1]>`, {ref}`50%`, {ref}`a|b` and {ref}`say"hi`.
+  # bibliography-argument
+  - title: The bibliography argument is dropped
+    context:
+      path: zreferences.md
+      bibliography: [_static/quant-econ.bib]
+    source: |
+      ```{bibliography} _static/quant-econ.bib
+      ```
+    result: |
+      ```{bibliography}
+      ```
+  - title: A bibliography without an argument is left alone
+    source: |
+      ```{bibliography}
+      :filter: docname in docnames
+      ```
+  - title: A bibliography file missing from myst.yml is reported, and the argument still dropped
+    context:
+      path: part/refs.md
+      bibliography: [references.bib]
+    source: |
+      ```{bibliography} ../_static/quant-econ.bib
+      ```
+    result: |
+      ```{bibliography}
+      ```
+    notices:
+      - line: 1
+        rule: bibliography-argument
+        message: _static/quant-econ.bib
+  # raw-html
+  - title: An iframe in a raw html block becomes the iframe directive
+    source: |
+      :::{raw} html
+      <iframe src="https://ourworldindata.org/grapher/life-expectancy" loading="lazy" style="width: 100%; height: 600px;"></iframe>
+      :::
+    result: |
+      :::{iframe} https://ourworldindata.org/grapher/life-expectancy
+      :width: 100%
+      :height: 600px
+      :::
+  - title: An iframe's src is a whole attribute with its references decoded; its height and title carry over
+    source: |
+      :::{raw} html
+      <iframe data-src="https://example.org/lazy" src="https://ourworldindata.org/grapher/gdp?tab=chart&amp;country=AUS" height="400" title="GDP &mdash; &quot;OWID&quot;"></iframe>
+      :::
+
+      :::{raw} html
+      <iframe SRC='https://example.org/b?a=1&#38;b=2'
+        height="300" style="border: 0; height: 80vh" title="  Two
+        lines "></iframe>
+      :::
+    result: |
+      :::{iframe} https://ourworldindata.org/grapher/gdp?tab=chart&country=AUS
+      :width: 100%
+      :height: 400px
+      :title: GDP — "OWID"
+      :::
+
+      :::{iframe} https://example.org/b?a=1&b=2
+      :width: 100%
+      :height: 80vh
+      :title: Two lines
+      :::
+  - title: An iframe with a data-src and no src fails
+    source: |
+      :::{raw} html
+      <iframe data-src="https://example.org/lazy"></iframe>
+      :::
+    failures:
+      - line: 1
+        rule: raw-html
+        message: iframe with no src
+  - title: A table in a raw html block becomes HTML in the Markdown, with blank lines around it
+    source: |
+      Before the table.
+      ```{raw} html
+      <table>
+        <tr><td colspan="2">a</td></tr>
+      </table>
+      ```
+      ## After the table
+    result: |
+      Before the table.
+
+      <table>
+        <tr><td colspan="2">a</td></tr>
+      </table>
+
+      ## After the table
+  - title: A raw html table that would read back as a code block fails
+    source: |
+      ```{raw} html
+          <table>
+          <tr><td>a</td></tr>
+          </table>
+      ```
+
+      ```{raw} html
+      <table>
+      <tr><td>a</td></tr>
+
+          <tr><td>b</td></tr>
+      </table>
+      ```
+    failures:
+      - line: 1
+        rule: raw-html
+        message: would not read back as HTML
+      - line: 7
+        rule: raw-html
+        message: would not read back as HTML
+  - title: A raw html table with a blank line inside, and its rows at the margin, becomes HTML
+    source: |
+      ```{raw} html
+      <table>
+      <tr><td>a</td></tr>
+
+      <tr><td>b</td></tr>
+      </table>
+      ```
+    result: |
+      <table>
+      <tr><td>a</td></tr>
+
+      <tr><td>b</td></tr>
+      </table>
+  - title: A raw latex block inside {only} latex goes with it
+    source: |
+      Before.
+
+      ````{only} latex
+      ```{raw} latex
+      \newpage
+      ```
+      ````
+
+      After.
+    result: |
+      Before.
+
+      After.
+  - title: An iframe directive and an HTML table are left alone
+    source: |
+      :::{iframe} https://ourworldindata.org/grapher/life-expectancy
+      :width: 100%
+      :::
+
+      <table>
+        <tr><td>a</td></tr>
+      </table>
+  - title: Any other raw block fails, and one quoted in a code block is left untouched
+    source: |
+      ```{raw} html
+      <div class="widget"></div>
+      ```
+
+      ```{raw} html
+      <iframe src="https://example.org"></iframe>
+      <p>More.</p>
+      ```
+
+      ````markdown
+      ```{raw} html
+      <div></div>
+      ```
+      ````
+    failures:
+      - line: 1
+        rule: raw-html
+      - line: 5
+        rule: raw-html
+  - title: A raw html block left open in a container keeps the container's closing fence
+    source: |
+      ::::{note}
+      ```{raw} html
+      <iframe src="https://example.com/a"></iframe>
+      ::::
+
+      ::::{note}
+      ```{raw} html
+      <table><tr><td>a</td></tr></table>
+      ::::
+    result: |
+      ::::{note}
+      ```{iframe} https://example.com/a
+      :width: 100%
+      ```
+      ::::
+
+      ::::{note}
+
+      <table><tr><td>a</td></tr></table>
+
+      ::::
+  # mystnb-figure
+  - title: A mystnb figure caption and name become the cell's caption and label
+    source: |
+      ```{code-cell} ipython3
+      ---
+      mystnb:
+        figure:
+          caption: A Gaussian random walk
+          name: fig-random-walk
+      tags: [hide-input]
+      ---
+      plt.show()
+      ```
+    result: |
+      ```{code-cell} ipython3
+      ---
+      label: fig-random-walk
+      caption: A Gaussian random walk
+      tags: [hide-input]
+      ---
+      plt.show()
+      ```
+  - title: A caption that needs quoting stays valid YAML
+    source: |
+      ```{code-cell} ipython3
+      ---
+      mystnb:
+        figure:
+          caption: 'Wealth: the top 1%'
+      ---
+      plt.show()
+      ```
+    result: |
+      ```{code-cell} ipython3
+      ---
+      caption: 'Wealth: the top 1%'
+      ---
+      plt.show()
+      ```
+  - title: A code cell with a label and a caption is left alone
+    source: |
+      ```{code-cell} ipython3
+      ---
+      label: fig-random-walk
+      caption: A Gaussian random walk
+      ---
+      plt.show()
+      ```
+  - title: A mystnb width or alt fails until the code cell has those options
+    source: |
+      ```{code-cell} ipython3
+      ---
+      mystnb:
+        figure:
+          caption: A Gaussian random walk
+          name: fig-random-walk
+          width: 500px
+      ---
+      plt.show()
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      mystnb:
+        image:
+          alt: Two sine waves
+          width: 400px
+      ---
+      plt.show()
+      ```
+    failures:
+      - line: 3
+        rule: mystnb-figure
+        message: '#114'
+      - line: 14
+        rule: mystnb-figure
+        message: image.alt, image.width
+  - title: An unknown mystnb key fails
+    source: |
+      ```{code-cell} ipython3
+      ---
+      mystnb:
+        number_source_lines: true
+      ---
+      x = 1
+      ```
+    failures:
+      - line: 3
+        rule: mystnb-figure
+        message: number_source_lines
+  - title: mystnb in the page frontmatter is not a cell's figure, and is left untouched
+    source: |
+      ---
+      mystnb:
+        execution_allow_errors: true
+      ---
+      # Title
+  - title: An option after mystnb that the option scan reads as nested, such as a quoted key, fails
+    source: |
+      ```{code-cell} ipython3
+      ---
+      mystnb:
+        figure:
+          caption: A Gaussian random walk
+      "tags": [hide-input]
+      ---
+      plt.show()
+      ```
+    failures:
+      - line: 3
+        rule: mystnb-figure
+        message: the option tags follows mystnb
+  - title: A mystnb figure name fails when the cell already has a name, the alias of label
+    source: |
+      ```{code-cell} ipython3
+      ---
+      name: walk-cell
+      mystnb:
+        figure:
+          name: fig-random-walk
+      ---
+      plt.show()
+      ```
+    failures:
+      - line: 4
+        rule: mystnb-figure
+        message: already has name
+  # glue-figure
+  - title: A glued figure embeds the output of the labelled cell, whose output is removed
+    source: |
+      ```{code-cell} ipython3
+      :tags: [hide-cell]
+      from myst_nb import glue
+      fig, ax = plt.subplots()
+      glue("flow_fig", fig, display=False)
+      ```
+
+      ```{glue:figure} flow_fig
+      :name: "flow_fig"
+      :figwidth: 600px
+
+      A glued figure.
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-flow_fig
+      :tags: [hide-cell, remove-output]
+      fig, ax = plt.subplots()
+      ```
+
+      ```{figure} #glue-flow_fig
+      :name: "flow_fig"
+      :figwidth: 600px
+
+      A glued figure.
+      ```
+  - title: A glued figure's scale becomes a width in the same run
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      ```{glue:figure} a
+      :scale: 50%
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-a
+      :width: 50%
+      ```
+  - title: A glued figure from a cell that has a label uses it, and keeps an import still needed
+    source: |
+      ```{code-cell} ipython3
+      ---
+      label: wealth-cell
+      ---
+      from myst_nb import glue
+      fig = plt.figure()
+      glue('wealth', fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      glue('mean', 3.2)
+      ```
+
+      ```{glue:figure} wealth
+      Wealth.
+      ```
+    result: |
+      ```{code-cell} ipython3
+      ---
+      tags: [remove-output]
+      label: wealth-cell
+      ---
+      from myst_nb import glue
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      glue('mean', 3.2)
+      ```
+
+      ```{figure} #wealth-cell
+      Wealth.
+      ```
+  - title: A glued figure fails when its cell has another glue call that displays
+    source: |
+      ```{code-cell} ipython3
+      ---
+      label: wealth-cell
+      ---
+      from myst_nb import glue
+      fig = plt.figure()
+      glue('wealth', fig, display=False)
+      glue('mean', 3.2)
+      glue('median', 3.0, display=True)
+      glue('hidden', 1.0, display=False)
+      ```
+
+      ```{glue:figure} wealth
+      Wealth.
+      ```
+    failures:
+      - line: 8
+        rule: glue-figure
+        message: displays its output
+      - line: 9
+        rule: glue-figure
+        message: displays its output
+  - title: A glued figure with display=True, or no display, keeps the cell's output
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("shown", fig, display=True)
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("plain", fig)
+      ```
+
+      ```{glue:figure} shown
+      ```
+
+      ```{glue:figure} plain
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-shown
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-plain
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-shown
+      ```
+
+      ```{figure} #glue-plain
+      ```
+  - title: A glued figure with display=False tags a cell that has no tags, in its option form
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      :label: cell-b
+      fig = plt.figure()
+      glue("b", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      label: cell-c
+      ---
+      fig = plt.figure()
+      glue("c", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+
+      ```{glue:figure} b
+      ```
+
+      ```{glue:figure} c
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      :tags: [remove-output]
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      :tags: [remove-output]
+      :label: cell-b
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags: [remove-output]
+      label: cell-c
+      ---
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-a
+      ```
+
+      ```{figure} #cell-b
+      ```
+
+      ```{figure} #cell-c
+      ```
+  - title: A glued figure with display=False adds remove-output to the tags, once
+    source: |
+      ```{code-cell} ipython3
+      :tags: hide-input
+      fig = plt.figure()
+      glue("a", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]
+      ---
+      fig = plt.figure()
+      glue("b", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags:
+        - hide-input
+        - "scroll-output"
+      ---
+      fig = plt.figure()
+      glue("c", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      :tags: [hide-input, remove-output]
+      fig = plt.figure()
+      glue("d", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+
+      ```{glue:figure} b
+      ```
+
+      ```{glue:figure} c
+      ```
+
+      ```{glue:figure} d
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      :tags: hide-input, remove-output
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      label: glue-b
+      tags: [hide-input, remove-output]
+      ---
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      label: glue-c
+      tags:
+        - hide-input
+        - "scroll-output"
+        - remove-output
+      ---
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-d
+      :tags: [hide-input, remove-output]
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-a
+      ```
+
+      ```{figure} #glue-b
+      ```
+
+      ```{figure} #glue-c
+      ```
+
+      ```{figure} #glue-d
+      ```
+  - title: A glued figure with display=False from a cell that may show other output carries a note
+    source: |
+      ```{code-cell} ipython3
+      :tags: [hide-cell]
+      fig = plt.figure()
+      print(fig.dpi)
+      glue("a", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("b", fig, display=False)
+      fig.dpi
+      ```
+
+      ```{glue:figure} a
+      ```
+
+      ```{glue:figure} b
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      :tags: [hide-cell, remove-output]
+      fig = plt.figure()
+      print(fig.dpi)
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-b
+      :tags: [remove-output]
+      fig = plt.figure()
+      fig.dpi
+      ```
+
+      ```{figure} #glue-a
+      ```
+
+      ```{figure} #glue-b
+      ```
+    notes:
+      - line: 14
+        rule: glue-figure
+        message: remove-output hides it where the cell is, and the figure shows it
+      - line: 17
+        rule: glue-figure
+        message: remove-output hides it where the cell is, and the figure shows it
+  - title: A glued figure from a cell that shows other output carries a note, also without display=False
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      print(fig.dpi)
+      glue("a", fig)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      fig = plt.figure()
+      print(fig.dpi)
+      ```
+
+      ```{figure} #glue-a
+      ```
+    notes:
+      - line: 7
+        rule: glue-figure
+        message: the figure shows that output too
+  - title: When the glue call was last, a bare expression left last ends with a semicolon
+    source: |
+      ```{code-cell} ipython3
+      fig, ax = plt.subplots()
+      ax.plot(x, y)
+      ax.legend(loc='best')
+      glue("a", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      fig, ax = plt.subplots()
+      ax.set(xlabel='x',
+             ylabel='y')  # axes
+      glue("b", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      fig, ax = plt.subplots()
+      line = ax.plot(x, y)
+      glue("c", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+
+      ```{glue:figure} b
+      ```
+
+      ```{glue:figure} c
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      :tags: [remove-output]
+      fig, ax = plt.subplots()
+      ax.plot(x, y)
+      ax.legend(loc='best');
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-b
+      :tags: [remove-output]
+      fig, ax = plt.subplots()
+      ax.set(xlabel='x',
+             ylabel='y');  # axes
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-c
+      :tags: [remove-output]
+      fig, ax = plt.subplots()
+      line = ax.plot(x, y)
+      ```
+
+      ```{figure} #glue-a
+      ```
+
+      ```{figure} #glue-b
+      ```
+
+      ```{figure} #glue-c
+      ```
+    notes:
+      - line: 4
+        rule: glue-figure
+        message: ends with ";"
+      - line: 11
+        rule: glue-figure
+        message: ends with ";"
+  - title: A last line whose comment cannot be told apart gets a notice instead of a semicolon
+    source: |
+      ```{code-cell} ipython3
+      fig, ax = plt.subplots()
+      ax.legend()  # don't move
+      glue("a", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      :tags: [remove-output]
+      fig, ax = plt.subplots()
+      ax.legend()  # don't move
+      ```
+
+      ```{figure} #glue-a
+      ```
+    notices:
+      - line: 3
+        rule: glue-figure
+        message: end it with ";" by hand
+    notes:
+      - line: 7
+        rule: glue-figure
+        message: the figure shows it
+  - title: A cell whose tags hold a YAML comment fails when it needs remove-output
+    source: |
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input]  # c
+      ---
+      fig = plt.figure()
+      glue("a", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+    failures:
+      - line: 3
+        rule: glue-figure
+        message: tags hold a "#"
+  - title: A glued figure fails when the cell's options, parsed again, would not give back the intended ones
+    source: |
+      ```{code-cell} ipython3
+      ---
+      label: wealth-cell # the cell that plots wealth
+      ---
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags: "hide-input"
+      ---
+      fig = plt.figure()
+      glue("b", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input,
+        hide-output]
+      ---
+      fig = plt.figure()
+      glue("c", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+
+      ```{glue:figure} b
+      ```
+
+      ```{glue:figure} c
+      ```
+    failures:
+      - line: 1
+        rule: glue-figure
+        message: the label would be "wealth-cell", not "wealth-cell # the cell that plots wealth"
+      - line: 9
+        rule: glue-figure
+        message: they would not parse as YAML
+      - line: 17
+        rule: glue-figure
+        message: the tags would be ["hide-input","remove-output hide-output"]
+  - title: The glue import is kept while another code line names glue as a value
+    source: |
+      ```{code-cell} ipython3
+      from myst_nb import glue
+      from functools import partial
+      glue_hidden = partial(glue, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      from myst_nb import glue
+      from functools import partial
+      glue_hidden = partial(glue, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-a
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-a
+      ```
+  - title: The glue import goes when glue is named only in a comment, as an attribute or in a longer name
+    source: |
+      ```{code-cell} ipython3
+      from myst_nb import glue
+      # glue the figure below
+      results.glue = None  # glue
+      glue_keys = []
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      # glue the figure below
+      results.glue = None  # glue
+      glue_keys = []
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-a
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-a
+      ```
+  - title: An indented glue import is left in place, with a notice
+    source: |
+      ```{code-cell} ipython3
+      try:
+          from myst_nb import glue
+      except ImportError:
+          pass
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      try:
+          from myst_nb import glue
+      except ImportError:
+          pass
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-a
+      :tags: [remove-output]
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-a
+      ```
+    notices:
+      - line: 3
+        rule: glue-figure
+        message: is indented
+  - title: A glued figure in a notebook fails with a message that says why
+    context:
+      path: page.ipynb
+      files: [page.ipynb]
+    source: |
+      ```{glue:figure} a
+      ```
+    failures:
+      - line: 1
+        rule: glue-figure
+        message: code cells, which the upgrade does not read
+  - title: A glued figure whose display is not a literal True or False, or is positional, fails
+    source: |
+      ```{code-cell} ipython3
+      glue("a", fig, display=show)
+      ```
+
+      ```{code-cell} ipython3
+      glue("b", fig, False)
+      ```
+
+      ```{glue:figure} a
+      ```
+
+      ```{glue:figure} b
+      ```
+    failures:
+      - line: 2
+        rule: glue-figure
+        message: display=show is not a literal
+      - line: 6
+        rule: glue-figure
+        message: display is given as a positional argument
+  - title: A figure that embeds a cell is left alone
+    source: |
+      ```{code-cell} ipython3
+      :label: glue-flow_fig
+      fig, ax = plt.subplots()
+      ```
+
+      ```{figure} #glue-flow_fig
+      A figure.
+      ```
+  - title: A glued figure whose key is not glued on the page, or is used again, fails
+    source: |
+      ```{code-cell} ipython3
+      glue("used", fig, display=False)
+      ```
+
+      ```{glue:figure} missing
+      Missing.
+      ```
+
+      ```{glue:figure} used
+      Used.
+      ```
+
+      The value {glue}`used` again.
+    failures:
+      - line: 5
+        rule: glue-figure
+        message: no glue
+      - line: 9
+        rule: glue-figure
+        message: more than once
+  - title: A glued figure whose glue call is indented, inside a block of code, fails
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      if fig:
+          glue("a", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+    failures:
+      - line: 4
+        rule: glue-figure
+        message: is indented
+  - title: 'A glue call written as glue (…) is found, and one after if …: keeps the import'
+    source: |
+      ```{code-cell} ipython3
+      from myst_nb import glue
+      fig = plt.figure()
+      glue ("a", fig)
+      ```
+
+      ```{code-cell} ipython3
+      if mean: glue('mean', mean)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      from myst_nb import glue
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      if mean: glue('mean', mean)
+      ```
+
+      ```{figure} #glue-a
+      ```
+  - title: 'A glued figure with display=False fails when a glue call after if …: in its cell displays'
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig, display=False)
+      if fig: glue ("dpi", fig.dpi)
+      ```
+
+      ```{glue:figure} a
+      ```
+    failures:
+      - line: 4
+        rule: glue-figure
+        message: displays its output
+  - title: 'A glued figure from a cell with a name, the alias of label, uses it; a label comes first'
+    source: |
+      ```{code-cell} ipython3
+      :name: wealth-cell
+      fig = plt.figure()
+      glue("wealth", fig)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      name: income-name
+      label: income-cell
+      ---
+      fig = plt.figure()
+      glue("income", fig)
+      ```
+
+      ```{glue:figure} wealth
+      ```
+
+      ```{glue:figure} income
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :name: wealth-cell
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      name: income-name
+      label: income-cell
+      ---
+      fig = plt.figure()
+      ```
+
+      ```{figure} #wealth-cell
+      ```
+
+      ```{figure} #income-cell
+      ```
+  - title: A glued figure fails when its label is taken, whatever its case
+    context:
+      labels: [Glue-Taken]
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("taken", fig)
+      ```
+
+      ```{glue:figure} taken
+      ```
+    failures:
+      - line: 6
+        rule: glue-figure
+        message: the label glue-taken is already taken
+  - title: A glued figure takes the label planned for its page, or glue-<key> without a plan
+    context:
+      glueLabels:
+        another.md: { a: glue-a }
+        page.md: { a: glue-page-a, B: glue-B }
+        zebra.md: { b: glue-zebra-b }
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("B", fig)
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("c", fig)
+      ```
+
+      ```{glue:figure} a
+      ```
+
+      ```{glue:figure} B
+      ```
+
+      ```{glue:figure} c
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-page-a
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-B
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-c
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-page-a
+      ```
+
+      ```{figure} #glue-B
+      ```
+
+      ```{figure} #glue-c
+      ```
+  - title: A glued figure fails when another page would make the same label, naming both pages
+    context:
+      path: lectures/page.md
+      glueLabels:
+        another.md: { a: glue-a, lectures-page-a: glue-lectures-page-a }
+        lectures/page.md: { a: glue-lectures-page-a }
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      ```{glue:figure} a
+      ```
+    failures:
+      - line: 6
+        rule: glue-figure
+        message: lectures/page.md and another.md would each label a cell glue-lectures-page-a
+  - title: A glued figure fails unless its cell makes the figure, and does not close it
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      ```
+
+      ```{code-cell} ipython3
+      glue("earlier", fig)
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("closed", fig, display=False)
+      plt.close(fig)
+      ```
+
+      ```{code-cell} ipython3
+      results.fig = plt.figure()
+      glue("attribute", results.fig)
+      ```
+
+      ```{glue:figure} earlier
+      ```
+
+      ```{glue:figure} closed
+      ```
+
+      ```{glue:figure} attribute
+      ```
+    failures:
+      - line: 6
+        rule: glue-figure
+        message: fig is not a figure made in this cell
+      - line: 11
+        rule: glue-figure
+        message: the cell closes a figure
+      - line: 17
+        rule: glue-figure
+        message: results.fig is not a figure made in this cell
+  # unread-directive, on the directives these rules act on
+  - title: An {only} or a {prf:Theorem} in a blockquote fails, as rules act on them
+    source: |
+      > ```{only} html
+      > Text.
+      > ```
+
+      > ```{prf:Theorem}
+      > Text.
+      > ```
+    failures:
+      - line: 1
+        rule: unread-directive
+        message: '{only} is opened on the line of a list item or in a blockquote'
+      - line: 5
+        rule: unread-directive
+        message: '{prf:Theorem} is opened on the line of a list item or in a blockquote'
+  - title: A youtube video, a figure, an image or a bibliography on a list item's line fails
+    source: |
+      - ```{youtube} rZS2LGiurKY
+        ```
+      - ```{figure} graph.png
+        :scale: 50%
+        ```
+      - ```{image} graph.png
+        ```
+      - ```{bibliography} references.bib
+        ```
+    failures:
+      - line: 1
+        rule: unread-directive
+        message: '{youtube}'
+      - line: 3
+        rule: unread-directive
+        message: '{figure}'
+      - line: 6
+        rule: unread-directive
+        message: '{image}'
+      - line: 8
+        rule: unread-directive
+        message: '{bibliography}'
+  - title: A glued figure in a blockquote, or a raw html iframe on a list item's line, fails
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      > ```{glue:figure} a
+      > ```
+
+      - ```{raw} html
+        <iframe src="https://example.org/a"></iframe>
+        ```
+    failures:
+      - line: 6
+        rule: unread-directive
+        message: '{glue:figure} is opened on the line of a list item or in a blockquote'
+      - line: 9
+        rule: unread-directive
+        message: '{raw} is opened on the line of a list item or in a blockquote'

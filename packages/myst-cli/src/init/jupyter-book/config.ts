@@ -140,6 +140,37 @@ function parseGitHubRepoURL(url: string): string | undefined {
 }
 
 /**
+ * The `project.references` for a Sphinx `intersphinx_mapping`
+ *
+ * Each `name: [url, inventory]` becomes `name: { url }`: mystmd reads the
+ * inventory at `url/objects.inv`. A mapping that mystmd cannot take (a name
+ * it does not allow, no http(s) URL) is left out, and a separate inventory
+ * location is dropped; each is described in `warnings`.
+ */
+export function intersphinxReferences(mapping: unknown): {
+  references?: Record<string, { url: string }>;
+  warnings: string[];
+} {
+  const warnings: string[] = [];
+  if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) return { warnings };
+  const references: Record<string, { url: string }> = {};
+  Object.entries(mapping).forEach(([name, target]) => {
+    const [url, inventory] = Array.isArray(target) ? target : [target];
+    if (!/^[a-zA-Z0-9_-]+$/.test(name) || typeof url !== 'string' || !/^https?:\/\//.test(url)) {
+      warnings.push(`intersphinx mapping "${name}" is not carried into myst.yml`);
+      return;
+    }
+    references[name] = { url };
+    if (inventory !== null && inventory !== undefined) {
+      warnings.push(
+        `intersphinx mapping "${name}": its inventory location is dropped; mystmd reads ${url}/objects.inv`,
+      );
+    }
+  });
+  return { references: Object.keys(references).length ? references : undefined, warnings };
+}
+
+/**
  * Upgrade a Jupyter Book _config.yml into a myst.yml configuration
  *
  * @param config - validated Jupyter Book configuration
@@ -217,6 +248,12 @@ export function upgradeConfig(data: JupyterBookConfig): Pick<Config, 'project' |
   // Take bibliography
   if (notNullish(data.bibtex_bibfiles)) {
     project.bibliography = data.bibtex_bibfiles;
+  }
+
+  // Intersphinx mappings become project references
+  const { references } = intersphinxReferences(data.sphinx?.config?.intersphinx_mapping);
+  if (references) {
+    project.references = references;
   }
 
   // Defined LaTeX target name
