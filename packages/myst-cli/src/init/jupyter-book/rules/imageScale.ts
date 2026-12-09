@@ -6,7 +6,8 @@ const SCALE = /^(\d+(?:\.\d+)?)\s*%?$/;
 /**
  * `:scale: N` or `:scale: N%` on a figure or an image becomes `:width: N%`
  *
- * A scale beside a width, or a scale that is not a number, is left untouched.
+ * A scale beside a width or a height, or a scale that is not a whole number,
+ * is left untouched.
  */
 export const imageScale: UpgradeRule = {
   name: 'image-scale',
@@ -17,8 +18,13 @@ export const imageScale: UpgradeRule = {
         const entries = optionEntries(lines, block).filter((entry) => !entry.nested);
         const scale = entries.find((entry) => entry.key === 'scale');
         if (!scale) return;
-        if (entries.some((entry) => entry.key === 'width' || entry.key === 'w')) {
-          api.skip(scale.line, `{${block.name}} has both a scale and a width, left untouched`);
+        const size = entries.find((entry) => /^(width|w|height|h)$/.test(entry.key ?? ''));
+        if (size) {
+          const dimension = size.key!.startsWith('w') ? 'width' : 'height';
+          api.skip(
+            scale.line,
+            `{${block.name}} has both a scale and a ${dimension}, left untouched`,
+          );
           return;
         }
         const match = SCALE.exec(scale.value);
@@ -26,6 +32,13 @@ export const imageScale: UpgradeRule = {
           api.skip(
             scale.line,
             `{${block.name}} scale "${scale.value}" is not a number, left untouched`,
+          );
+          return;
+        }
+        if (match[1].includes('.')) {
+          api.skip(
+            scale.line,
+            `{${block.name}} scale "${scale.value}" is not a whole percentage, left untouched`,
           );
           return;
         }
