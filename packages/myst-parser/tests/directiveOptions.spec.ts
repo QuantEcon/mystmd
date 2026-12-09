@@ -28,3 +28,20 @@ describe('Unexpected directive options', () => {
     expect((message as any)?.key).toBe('code-cell.cell_style');
   });
 });
+
+describe('code-cell load', () => {
+  test('is an option, kept on the code node for myst-cli to read', () => {
+    const vfile = new VFile();
+    const mdast = mystParse('```{code-cell} python\n:load: helpers/model.py\n```', { vfile });
+    expect(vfile.messages).toEqual([]);
+    const code = (mdast as any).children[0].children[0].children[0];
+    expect(code.type).toBe('code');
+    expect(code.load).toBe('helpers/model.py');
+    expect(code.value).toBe('');
+  });
+  test('warns when the cell also has a body', () => {
+    const vfile = new VFile();
+    mystParse('```{code-cell} python\n:load: helpers/model.py\n\nx = 1\n```', { vfile });
+    expect(vfile.messages.map((m) => m.ruleId)).toEqual(['code-cell-loads']);
+  });
+});

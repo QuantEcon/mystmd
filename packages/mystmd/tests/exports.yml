@@ -592,6 +592,15 @@ cases:
     outputs:
       - path: serial-execution/stop-first
       - path: serial-execution/stop-second
+  - title: A code cell loads its source from a file, and the next cell uses it
+    cwd: code-cell-load
+    # Known-environmental flake on execution cases — see QuantEcon/mystmd#29
+    retry: 2
+    args: build --site --execute
+    timeout: 30000
+    outputs:
+      - path: code-cell-load/output-load.txt
+        content: outputs/code-cell-load.txt
   - title: Concurrent execution
     cwd: concurrent-execution
     # Known-environmental flake — see QuantEcon/mystmd#29

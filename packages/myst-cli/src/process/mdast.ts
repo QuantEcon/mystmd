@@ -47,6 +47,7 @@ import {
   importMdastFromJson,
   includeFilesTransform,
   liftCodeMetadataToBlock,
+  loadCodeCellSources,
   transformCitations,
   transformImageFormats,
   transformLinkedDOIs,
@@ -303,6 +304,8 @@ export async function transformMdast(
   // Import additional content from mdast or other files
   importMdastFromJson(session, file, mdast);
   await includeFilesTransform(session, file, mdast, frontmatter, vfile);
+  // Before the cell metadata is lifted and the cells execute
+  loadCodeCellSources(session, file, mdast, vfile);
   rawDirectiveTransform(mdast, vfile);
   // This needs to come before basic transformations since it may add labels to blocks
   liftCodeMetadataToBlock(session, vfile, mdast);

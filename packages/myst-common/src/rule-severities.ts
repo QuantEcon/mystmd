@@ -111,6 +111,7 @@ export const RULE_DEFAULT_SEVERITY: Record<RuleId, 'error' | 'warn'> = {
   [RuleId.codeMetatagsValid]: 'error', // Uses both error (1×) and warn (2×); fileError, fileWarn in packages/myst-cli/src/transforms/code.ts
   [RuleId.codeLangDefined]: 'warn', // fileWarn in packages/myst-transforms/src/code.ts
   [RuleId.codeMetadataLoads]: 'error', // fileError in packages/myst-cli/src/transforms/code.ts
+  [RuleId.codeCellLoads]: 'error', // Uses both error (1×) and warn (1×); fileError, fileWarn in packages/myst-cli/src/transforms/code....
   [RuleId.inlineCodeMalformed]: 'warn', // fileWarn in packages/myst-transforms/src/code.ts
   [RuleId.inlineExpressionRenders]: 'warn', // fileWarn in packages/myst-cli/src/transforms/inlineExpressions.ts
   // Static file rules

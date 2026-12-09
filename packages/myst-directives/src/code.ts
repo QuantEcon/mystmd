@@ -236,6 +236,10 @@ export const codeCellDirective: DirectiveSpec = {
       type: 'myst',
       doc: 'A parsed caption for the code output.',
     },
+    load: {
+      type: String,
+      doc: 'A file whose contents become the source of the cell, shown and executed. The path is relative to the page, or to the project root if it starts with `/`.',
+    },
     tags: {
       type: String,
       alias: ['tag'],
@@ -254,6 +258,16 @@ export const codeCellDirective: DirectiveSpec = {
       value: (data.body ?? '') as string,
       ...getCodeBlockOptions(data, vfile),
     };
+    if (data.options?.load) {
+      // Read in myst-cli (`loadCodeCellSources`), which has the file system
+      (code as GenericNode).load = data.options.load;
+      if (code.value.trim()) {
+        fileWarn(vfile, 'code-cell has both a body and a "load" file: the file replaces the body', {
+          node: data.node,
+          ruleId: RuleId.codeCellLoads,
+        });
+      }
+    }
     const outputs = {
       type: 'outputs',
       id: nanoid(),
