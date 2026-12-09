@@ -246,14 +246,16 @@ describe('myst upgrade', () => {
         cell: 2,
         line: 1,
         rule: 'mystnb-figure',
-        message: expect.stringMatching(/^mystnb figure\.caption, figure\.name .*mystmd#114/),
+        message: expect.stringMatching(
+          /^mystnb figure\.caption, figure\.name .*own label, caption, width and alt metadata/,
+        ),
       },
       {
         file: 'page.ipynb',
         cell: 3,
         line: 1,
         rule: 'mystnb-figure',
-        message: expect.stringMatching(/^mystnb code_prompt_show .*mystmd#114/),
+        message: expect.stringMatching(/^mystnb code_prompt_show .*does not read mystnb metadata/),
       },
     ]);
   });
