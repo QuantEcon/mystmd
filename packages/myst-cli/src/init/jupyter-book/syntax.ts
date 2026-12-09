@@ -276,6 +276,7 @@ const LEGACY_RULES: UpgradeRule[] = [
         [...lines],
         (line, before, after) => api.change(line, before, after),
         unread,
+        (line, message) => api.fail(line, message),
       );
       if (result) api.replace(0, lines.length, result);
     },
@@ -481,21 +482,35 @@ function upgradeGlossary(
   documentLines: string[],
   onChange?: ChangeCallback,
   skip?: Set<number>,
+  onFail?: (line: number, message: string) => void,
 ): string[] | undefined {
   const data = documentLines.join('\n');
   const mdast = mystParse(data);
   const glossaryNodes = selectAll('mystDirective[name=glossary]', mdast);
+  const original = [...documentLines];
 
   // Track the edit point
   let editOffset = 0;
   let didUpgrade = false;
   for (const node of glossaryNodes) {
+    const open = node.position!.start.line - 1;
     // A glossary opened on a line to skip (0-based) is left alone
-    if (skip?.has(node.position!.start.line - 1)) continue;
+    if (skip?.has(open)) continue;
     const nodeLines = ((node as any).value as string).split(SPLIT_PATTERN);
 
     // A glossary that is already a MyST definition list is left alone
     if (nodeLines.some((line) => /^:\s/.test(line))) continue;
+
+    // A glossary whose fence is indented (in a list item, say) fails, and is
+    // left alone: its new lines would fall out of the indentation
+    if (/^\s/.test(original[open])) {
+      onFail?.(
+        open,
+        '{glossary} is indented, so it cannot be rewritten: move it out of the list or ' +
+          'indentation, or rewrite its terms as a MyST definition list by hand',
+      );
+      continue;
+    }
 
     // TODO: assert span items
 

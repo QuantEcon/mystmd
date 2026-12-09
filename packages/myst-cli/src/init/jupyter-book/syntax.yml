@@ -836,6 +836,29 @@ cases:
       - line: 6
         rule: unread-directive
         message: '{glossary}'
+  - title: A glossary indented in a list item fails, and is left as it is
+    source: |
+      1. Terms:
+
+         :::{glossary}
+         foo
+           bar
+         :::
+
+      See {cite}`a`.
+    result: |
+      1. Terms:
+
+         :::{glossary}
+         foo
+           bar
+         :::
+
+      See {cite:p}`a`.
+    failures:
+      - line: 3
+        rule: glossary
+        message: indented
   - title: A directive written inside a code cell is code, and does not fail
     source: |
       ```{code-cell} ipython3
