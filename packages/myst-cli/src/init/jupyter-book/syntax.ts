@@ -11,7 +11,7 @@ import type { INotebookContent } from '@jupyterlab/nbformat';
 import { scanDocument } from './blocks.js';
 import type { RuleAPI, UpgradeContext, UpgradeReport, UpgradeRule } from './rule.js';
 import { createUpgradeReport } from './rule.js';
-import { UPGRADE_RULES, collectLabels } from './rules/index.js';
+import { UPGRADE_RULES, collectLabels, unreadDirective } from './rules/index.js';
 
 export type { UpgradeChange, UpgradeContext, UpgradeIssue, UpgradeReport } from './rule.js';
 export { createUpgradeReport } from './rule.js';
@@ -268,9 +268,14 @@ export async function upgradeProjectSyntax(session: ISession, opts: SyntaxUpgrad
 const LEGACY_RULES: UpgradeRule[] = [
   {
     name: 'glossary',
+    directives: ['glossary'],
     run(lines, api) {
-      const result = upgradeGlossary([...lines], (line, before, after) =>
-        api.change(line, before, after),
+      // A glossary the upgrade cannot read has failed: it is left as it is
+      const unread = new Set(api.doc.unread.map(({ open }) => open));
+      const result = upgradeGlossary(
+        [...lines],
+        (line, before, after) => api.change(line, before, after),
+        unread,
       );
       if (result) api.replace(0, lines.length, result);
     },
@@ -284,6 +289,16 @@ const LEGACY_RULES: UpgradeRule[] = [
       if (result) api.replace(0, lines.length, result);
     },
   },
+];
+
+/**
+ * Every rule, in the order it runs: a directive that a rule acts on but the
+ * upgrade cannot read fails first
+ */
+const RULES: UpgradeRule[] = [
+  unreadDirective([...UPGRADE_RULES, ...LEGACY_RULES]),
+  ...UPGRADE_RULES,
+  ...LEGACY_RULES,
 ];
 
 type Edit = { start: number; end: number; replacement: string[] };
@@ -369,7 +384,7 @@ export async function upgradeContent(
 ): Promise<string[] | undefined> {
   const context = opts.context ?? {};
   const report = opts.report ?? createUpgradeReport();
-  const rules = opts.rules ?? [...UPGRADE_RULES, ...LEGACY_RULES];
+  const rules = opts.rules ?? RULES;
   let lines = [...documentLines];
   let origin = lines.map((_, index) => index);
   let didUpgrade = false;
@@ -448,7 +463,11 @@ function upgradeNotes(documentLines: string[], onChange?: ChangeCallback): strin
   }
 }
 
-function upgradeGlossary(documentLines: string[], onChange?: ChangeCallback): string[] | undefined {
+function upgradeGlossary(
+  documentLines: string[],
+  onChange?: ChangeCallback,
+  skip?: Set<number>,
+): string[] | undefined {
   const data = documentLines.join('\n');
   const mdast = mystParse(data);
   const glossaryNodes = selectAll('mystDirective[name=glossary]', mdast);
@@ -457,6 +476,8 @@ function upgradeGlossary(documentLines: string[], onChange?: ChangeCallback): st
   let editOffset = 0;
   let didUpgrade = false;
   for (const node of glossaryNodes) {
+    // A glossary opened on a line to skip (0-based) is left alone
+    if (skip?.has(node.position!.start.line - 1)) continue;
     const nodeLines = ((node as any).value as string).split(SPLIT_PATTERN);
 
     // A glossary that is already a MyST definition list is left alone
