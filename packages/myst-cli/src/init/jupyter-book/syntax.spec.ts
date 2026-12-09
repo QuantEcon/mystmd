@@ -92,4 +92,28 @@ describe('upgradeContent', () => {
       { rule: 'admonition-case', line: 8 },
     ]);
   });
+
+  test('reports no change for a mixed-case admonition name it leaves as it is', async () => {
+    const source = [
+      ':::{Warning}',
+      'Careful.',
+      ':::',
+      '',
+      '> ```{Note}',
+      '> A note.',
+      '> ```',
+      '',
+      '- An item',
+      '',
+      '  :::{Tip}',
+      '  A tip.',
+      '  :::',
+    ];
+    const report = createUpgradeReport();
+    const result = await upgradeContent(source, { context: { path: 'page.md' }, report });
+    expect(result).toEqual([':::{warning}', ...source.slice(1)]);
+    expect(report.changes.map(({ rule, line }) => ({ rule, line }))).toEqual([
+      { rule: 'admonition-case', line: 1 },
+    ]);
+  });
 });

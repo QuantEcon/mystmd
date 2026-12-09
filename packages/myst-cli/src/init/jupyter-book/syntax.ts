@@ -420,6 +420,7 @@ function upgradeNotes(documentLines: string[], onChange?: ChangeCallback): strin
     const name = (item as any).name as string;
     return name.match(caseInsensitivePattern) && !name.match(admonitionPattern);
   });
+  let didUpgrade = false;
   mixedCaseAdmonitions.forEach((node) => {
     const start = node.position!.start.line;
 
@@ -431,12 +432,16 @@ function upgradeNotes(documentLines: string[], onChange?: ChangeCallback): strin
       // Replace it with :::{foo} or ```{foo}
       (_, prefix, name) => `${prefix}{${name.toLowerCase()}}`,
     );
+    // A fence that is indented or quoted is not matched: it is left as it is,
+    // and no change is reported
+    if (newLine === documentLines[start - 1]) return;
     onChange?.(start - 1, documentLines[start - 1], newLine);
     documentLines[start - 1] = newLine;
+    didUpgrade = true;
   });
 
   // Update the file
-  if (mixedCaseAdmonitions.length) {
+  if (didUpgrade) {
     return documentLines;
   } else {
     return undefined;
