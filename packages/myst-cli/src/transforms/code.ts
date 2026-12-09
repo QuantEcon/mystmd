@@ -152,6 +152,17 @@ export function checkMetaTags(
 /**
  * Traverse mdast, propagate block metadata and tags to code and output
  */
+/**
+ * A cell's `width` as a CSS length: a bare number (`500`, as YAML reads
+ * `width: 500`, or `'500'`) is in pixels, as for a Sphinx image
+ */
+function outputWidth(width: unknown): string | undefined {
+  if (typeof width === 'number' && Number.isFinite(width) && width > 0) return `${width}px`;
+  if (typeof width !== 'string' || !width.trim()) return undefined;
+  const value = width.trim();
+  return /^\d+(\.\d+)?$/.test(value) ? `${value}px` : value;
+}
+
 export function propagateBlockDataToCode(session: ISession, vfile: VFile, mdast: GenericParent) {
   const blocks = selectAll('block', mdast) as GenericNode[];
   blocks.forEach((block) => {
@@ -167,6 +178,14 @@ export function propagateBlockDataToCode(session: ISession, vfile: VFile, mdast:
         height: block.data.height as string,
         align: block.data.align as Image['align'],
       } as Image);
+    }
+    // The cell's `alt` and `width` describe its image outputs: they go on the
+    // outputs node, for the theme and for static exports (`reduceOutputs`)
+    if (outputsNode) {
+      const { alt } = block.data;
+      const width = outputWidth(block.data.width);
+      if (typeof alt === 'string' && alt.trim()) (outputsNode as GenericNode).alt = alt;
+      if (width) (outputsNode as GenericNode).width = width;
     }
     if (!block.data.tags) return;
     if (!Array.isArray(block.data.tags)) {
