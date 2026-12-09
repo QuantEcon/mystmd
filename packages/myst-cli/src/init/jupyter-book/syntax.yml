@@ -1864,6 +1864,51 @@ cases:
       - line: 3
         rule: glue-figure
         message: tags hold a "#"
+  - title: A glued figure fails when the cell's options, parsed again, would not give back the intended ones
+    source: |
+      ```{code-cell} ipython3
+      ---
+      label: wealth-cell # the cell that plots wealth
+      ---
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags: "hide-input"
+      ---
+      fig = plt.figure()
+      glue("b", fig, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      ---
+      tags: [hide-input,
+        hide-output]
+      ---
+      fig = plt.figure()
+      glue("c", fig, display=False)
+      ```
+
+      ```{glue:figure} a
+      ```
+
+      ```{glue:figure} b
+      ```
+
+      ```{glue:figure} c
+      ```
+    failures:
+      - line: 1
+        rule: glue-figure
+        message: the label would be "wealth-cell", not "wealth-cell # the cell that plots wealth"
+      - line: 9
+        rule: glue-figure
+        message: they would not parse as YAML
+      - line: 17
+        rule: glue-figure
+        message: the tags would be ["hide-input","remove-output hide-output"]
   - title: An indented glue import is left in place, with a notice
     source: |
       ```{code-cell} ipython3

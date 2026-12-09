@@ -1,3 +1,6 @@
+import { load as loadYaml } from 'js-yaml';
+import { mystParse } from 'myst-parser';
+import { isDeepStrictEqual } from 'node:util';
 import type { Block } from '../blocks.js';
 import { blockBody, findRoles, proseSegments, scanDocument } from '../blocks.js';
 import type { RuleAPI, UpgradeContext, UpgradeRule } from '../rule.js';
@@ -225,7 +228,7 @@ function addToList(value: string, tag: string): string | undefined {
 function editCell(
   lines: string[],
   block: Block,
-  api: RuleAPI,
+  api: Pick<RuleAPI, 'replace' | 'change'>,
   edits: { label?: string; tag?: string },
 ) {
   const { label, tag } = edits;
@@ -279,6 +282,79 @@ function editCell(
   if (inserted.length) api.replace(anchor, anchor + 1, [lines[anchor], ...inserted]);
 }
 
+type LineEdit = Parameters<RuleAPI['replace']>;
+
+/**
+ * The options of a code cell as mystmd parses them, after `edits` to its
+ * option lines; `undefined` when a YAML option block does not parse
+ */
+function cellOptions(lines: string[], cell: Block, edits: LineEdit[] = []) {
+  const head = lines.slice(cell.open, cell.options.end);
+  [...edits]
+    .sort(([a], [b]) => b - a)
+    .forEach(([start, end, replacement]) => {
+      head.splice(start - cell.open, end - start, ...replacement);
+    });
+  const text = [...head, `${cell.indent}${cell.marker}`]
+    .map((line) => (line.startsWith(cell.indent) ? line.slice(cell.indent.length) : line))
+    .join('\n');
+  return mystParse(text).children[0]?.options as Record<string, unknown> | undefined;
+}
+
+/**
+ * The tags of a code cell, from its `tags` option as YAML gives it: a list is
+ * taken as it is, and a string as mystmd splits it
+ */
+function tagList(value: unknown): string[] | undefined {
+  if (value === undefined) return [];
+  if (Array.isArray(value)) {
+    return value.every((item) => typeof item === 'string')
+      ? value.map((item) => item.trim())
+      : undefined;
+  }
+  if (typeof value !== 'string') return undefined;
+  if (value.startsWith('[') && value.endsWith(']')) {
+    try {
+      return tagList(loadYaml(value));
+    } catch {
+      return undefined;
+    }
+  }
+  return value.split(/[,\s]/).filter((item) => item);
+}
+
+/**
+ * What of a code cell's options would not read back as intended after
+ * `edits`, if anything: the label must be the one the figure refers to
+ * (`label`, or its alias `name`, as mystmd takes them), the tags those the
+ * cell had with `tag` added, and every other option as it was
+ */
+function misreadOptions(
+  lines: string[],
+  cell: Block,
+  edits: LineEdit[],
+  intended: { label: string; tag?: string },
+): string | undefined {
+  const before = cellOptions(lines, cell) ?? {};
+  const after = cellOptions(lines, cell, edits);
+  if (!after) return 'they would not parse as YAML';
+  const label = after.label ?? after.name;
+  if (label === undefined || String(label) !== intended.label) {
+    return `the label would be ${JSON.stringify(label ?? null)}, not ${JSON.stringify(intended.label)}`;
+  }
+  const tags = tagList(before.tags);
+  const { tag } = intended;
+  const expected = tags && tag && !tags.includes(tag) ? [...tags, tag] : tags;
+  if (!expected || !isDeepStrictEqual(tagList(after.tags), expected)) {
+    return `the tags would be ${JSON.stringify(after.tags ?? null)}`;
+  }
+  const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+    (key) => key !== 'label' && key !== 'tags' && !isDeepStrictEqual(before[key], after[key]),
+  );
+  if (changed.length) return `${changed.join(', ')} would change`;
+  return undefined;
+}
+
 /**
  * A glued figure becomes a figure that embeds the output of a labelled cell
  *
@@ -302,7 +378,9 @@ function editCell(
  * last statement, a bare expression left last ends with `;`, as nothing was
  * shown for it before; and a cell with other statements that may produce
  * output gets a note on the figure. A cell whose tags hold a `#` (a YAML
- * comment) fails when it needs the tag.
+ * comment) fails when it needs the tag. So does a cell whose options, parsed
+ * again with its edits made, would not give back its label, its tags with the
+ * tag added, and its other options as they were.
  */
 export const glueFigure: UpgradeRule = {
   name: 'glue-figure',
@@ -424,6 +502,25 @@ export const glueFigure: UpgradeRule = {
         api.fail(block.open, `{glue:figure} ${key}: the label ${label} is already taken`);
         return;
       }
+      // The edits to the cell's options, made only once its options, parsed
+      // again, give back what the edits intend
+      const tag = display.display ? undefined : REMOVE_OUTPUT;
+      const replaced: LineEdit[] = [];
+      const changed: Parameters<RuleAPI['change']>[] = [];
+      editCell(
+        lines,
+        cell,
+        { replace: (...edit) => replaced.push(edit), change: (...edit) => changed.push(edit) },
+        { label: existing ? undefined : label, tag },
+      );
+      const misread = misreadOptions(lines, cell, replaced, { label, tag });
+      if (misread) {
+        api.fail(
+          cell.open,
+          `{glue:figure} ${key}: the cell's options would not read back as intended (${misread}); rewrite it by hand`,
+        );
+        return;
+      }
       labels.add(label.toLowerCase());
       // The cell's code as written at the cell's own indent, without the call
       const call = line - cell.bodyStart;
@@ -457,9 +554,11 @@ export const glueFigure: UpgradeRule = {
           ? 'the cell has other statements that may produce output: the figure shows that output too'
           : 'the cell has other statements that may produce output: remove-output hides it where the cell is, and the figure shows it'
         : undefined;
-      editCell(lines, cell, api, {
-        label: existing ? undefined : label,
-        tag: display.display ? undefined : REMOVE_OUTPUT,
+      changed.forEach((edit) => {
+        api.change(...edit);
+      });
+      replaced.forEach((edit) => {
+        api.replace(...edit);
       });
       labelled.add(cell);
       removed.add(line);
