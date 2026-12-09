@@ -36,7 +36,7 @@ export const contentsDepth: UpgradeRule = {
         if (entries.some((entry) => entry.key === 'local')) {
           api.skip(
             depth.line,
-            `{contents} has local, so its depth already counts from its own section, as mystmd's does: left untouched`,
+            `{contents} has local, so its depth already counts from its own section, as mystmd's does: left untouched. Keep local, though mystmd warns about it: without it, a later upgrade reads the depth as Sphinx's and lowers it`,
           );
           return;
         }

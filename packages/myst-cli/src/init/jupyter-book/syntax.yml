@@ -2114,6 +2114,35 @@ cases:
       ```{contents}
       :depth: 1
       ```
+  - title: A contents depth written as +2, 02 or quoted with spaces becomes 1
+    source: |
+      ```{contents}
+      :depth: +2
+      ```
+
+      ```{contents}
+      :depth: " 2 "
+      ```
+
+      ```{contents}
+      ---
+      depth: 02
+      ---
+      ```
+    result: |
+      ```{contents}
+      :depth: 1
+      ```
+
+      ```{contents}
+      :depth: 1
+      ```
+
+      ```{contents}
+      ---
+      depth: 1
+      ---
+      ```
   - title: A contents depth of 1, and a contents without a depth, are left alone
     source: |
       ```{contents} Contents
@@ -2154,7 +2183,7 @@ cases:
     skips:
       - line: 3
         rule: contents-depth
-        message: has local
+        message: Keep local
       - line: 9
         rule: contents-depth
         message: has local
