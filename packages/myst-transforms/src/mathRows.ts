@@ -184,6 +184,51 @@ export function scanMathRows(value: string): ScannedMathRows | undefined {
 }
 
 /**
+ * The text a `\tag{...}` gives references to its equation
+ *
+ * The tag's TeX still draws the equation's own label; this is what `{eq}`
+ * and other references show, as plain text inside the `(%s)` template. Text
+ * wrappers (`\text{}`, `\textrm{}`, `\mathrm{}`, `\textup{}`, `\textnormal{}`,
+ * `\mbox{}`) are unwrapped, one level of enclosing parentheses is dropped (so
+ * `\tag*{(budget)}` is referred to as "(budget)", not "((budget))"), and
+ * spacing commands and dash ligatures become their characters. A tag that still
+ * holds a control sequence, a brace or `$` afterwards is returned unchanged.
+ */
+export function tagReferenceText(tag: string): string {
+  let text = tag.trim();
+  const WRAPPER = /\\(?:text|textrm|mathrm|textup|textnormal|mbox)\s*\{([^{}]*)\}/g;
+  let previous: string | undefined;
+  while (previous !== text) {
+    previous = text;
+    text = text.replace(WRAPPER, '$1');
+  }
+  text = text.trim();
+  if (text.startsWith('(') && text.endsWith(')')) {
+    // Only when the first parenthesis closes at the end: not "(a) and (b)"
+    let depth = 0;
+    let closesAtEnd = true;
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '(') depth++;
+      if (text[i] === ')') depth--;
+      if (depth === 0 && i < text.length - 1) {
+        closesAtEnd = false;
+        break;
+      }
+    }
+    if (closesAtEnd) text = text.slice(1, -1).trim();
+  }
+  text = text
+    .replace(/\\(?:[ ,;:!]|quad|qquad)/g, ' ')
+    .replace(/~/g, '\u00a0')
+    .replace(/---/g, '\u2014')
+    .replace(/--/g, '\u2013')
+    .replace(/[ \t\n]+/g, ' ')
+    .trim();
+  if (!text || /[\\{}$]/.test(text)) return tag;
+  return text;
+}
+
+/**
  * Rebuild the environment source from scanned rows. Used to write the
  * label-stripped value back to the node, to re-render with injected `\tag`s,
  * and to re-emit labels for LaTeX export.
