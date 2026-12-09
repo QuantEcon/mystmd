@@ -270,7 +270,9 @@ export const codeCellDirective: DirectiveSpec = {
       // Read in myst-cli (`loadCodeCellSources`), which has the file system; the
       // position lets an error there point at the cell's line
       (code as GenericNode).load = data.options.load;
-      (code as GenericNode).position = (data.node as GenericNode).position;
+      // A copy: a parser that shifts positions in place must not shift this one twice
+      const position = (data.node as GenericNode).position;
+      if (position) (code as GenericNode).position = structuredClone(position);
       if (code.value.trim()) {
         fileWarn(vfile, 'code-cell has both a body and a "load" file: the file replaces the body', {
           node: data.node,
