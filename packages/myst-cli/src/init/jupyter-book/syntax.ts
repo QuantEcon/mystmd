@@ -283,8 +283,10 @@ const LEGACY_RULES: UpgradeRule[] = [
   {
     name: 'admonition-case',
     run(lines, api) {
-      const result = upgradeNotes([...lines], (line, before, after) =>
-        api.change(line, before, after),
+      const result = upgradeNotes(
+        [...lines],
+        (line, before, after) => api.change(line, before, after),
+        (line, message) => api.fail(line, message),
       );
       if (result) api.replace(0, lines.length, result);
     },
@@ -422,7 +424,11 @@ export async function upgradeContent(
 const admonitionPattern =
   /^(attention|caution|danger|error|important|hint|note|seealso|tip|warning)$/;
 
-function upgradeNotes(documentLines: string[], onChange?: ChangeCallback): string[] | undefined {
+function upgradeNotes(
+  documentLines: string[],
+  onChange?: ChangeCallback,
+  onFail?: (line: number, message: string) => void,
+): string[] | undefined {
   const data = documentLines.join('\n');
   const mdast = mystParse(data);
 
@@ -447,9 +453,17 @@ function upgradeNotes(documentLines: string[], onChange?: ChangeCallback): strin
       // Replace it with :::{foo} or ```{foo}
       (_, prefix, name) => `${prefix}{${name.toLowerCase()}}`,
     );
-    // A fence that is indented or quoted is not matched: it is left as it is,
-    // and no change is reported
-    if (newLine === documentLines[start - 1]) return;
+    // A fence that is indented or quoted is not matched: mystmd matches names
+    // exactly, so the admonition would be an unknown directive, and it fails
+    if (newLine === documentLines[start - 1]) {
+      const name = (node as any).name as string;
+      onFail?.(
+        start - 1,
+        `{${name}} is not a directive mystmd knows, and its fence is indented or quoted, ` +
+          `so it cannot be rewritten: write {${name.toLowerCase()}}`,
+      );
+      return;
+    }
     onChange?.(start - 1, documentLines[start - 1], newLine);
     documentLines[start - 1] = newLine;
     didUpgrade = true;
