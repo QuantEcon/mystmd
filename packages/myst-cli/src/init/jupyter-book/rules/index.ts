@@ -1,8 +1,8 @@
 import type { UpgradeRule } from '../rule.js';
 import { anyRole } from './anyRole.js';
 import { bibliographyArgument } from './bibliography.js';
-import { contentsDepth } from './contentsDepth.js';
 import { citeParenthetical } from './cite.js';
+import { contentsDepth } from './contentsDepth.js';
 import { docLinks } from './docLinks.js';
 import { glueFigure } from './glueFigure.js';
 import { hideOutputFalse } from './hideOutput.js';

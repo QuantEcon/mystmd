@@ -1,15 +1,8 @@
 import type { UpgradeRule } from '../rule.js';
-import { codeCells, editOptionLines, optionEntries } from './options.js';
+import { codeCells, editOptionLines, optionEntries, optionValue } from './options.js';
 
 /** The unquoted YAML spellings of false */
 const FALSE_VALUES = new Set(['false', 'False', 'FALSE']);
-
-/**
- * The value of an option, without a trailing YAML comment in a `---` block
- */
-function optionValue(value: string, yaml: boolean): string {
-  return yaml ? value.replace(/\s+#.*$/, '') : value;
-}
 
 /**
  * `:hide-output: false` on a code cell is deleted

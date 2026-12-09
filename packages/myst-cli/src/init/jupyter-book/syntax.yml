@@ -2055,7 +2055,7 @@ cases:
       <table><tr><td>a</td></tr></table>
 
       ::::
-  # mystnb-figure
+  # contents-depth
   - title: A contents depth of 2 becomes 1
     source: |
       # Kalman filter
@@ -2073,29 +2073,47 @@ cases:
       ```
 
       ## Overview
-  - title: A contents depth of 2 in a YAML option block, quoted, or in a colon fence becomes 1
+  - title: A contents depth of 2 in a YAML option block, quoted, with a comment, or in a colon fence becomes 1
     source: |
       ```{contents}
       ---
       depth: '2'
-      local: true
+      ---
+      ```
+
+      ```{contents}
+      ---
+      depth: 2  # two levels
       ---
       ```
 
       :::{contents} Contents
       :depth:2
       :::
+
+      ```{contents}
+      :depth: " 2 "
+      ```
     result: |
       ```{contents}
       ---
       depth: '1'
-      local: true
+      ---
+      ```
+
+      ```{contents}
+      ---
+      depth: 1  # two levels
       ---
       ```
 
       :::{contents} Contents
       :depth:1
       :::
+
+      ```{contents}
+      :depth: " 1 "
+      ```
   - title: A contents depth of 1, and a contents without a depth, are left alone
     source: |
       ```{contents} Contents
@@ -2120,6 +2138,24 @@ cases:
       - line: 6
         rule: contents-depth
         message: depth "two" cannot be converted
+  - title: A local contents with a depth other than 1 fails, since its depth counts as mystmd's does
+    source: |
+      ```{contents}
+      :local:
+      :depth: 2
+      ```
+
+      ```{contents}
+      ---
+      local: true
+      depth: 1
+      ---
+      ```
+    failures:
+      - line: 3
+        rule: contents-depth
+        message: has local and depth 2
+  # mystnb-figure
   - title: A mystnb figure caption and name become the cell's caption and label
     source: |
       ```{code-cell} ipython3
