@@ -1044,6 +1044,16 @@ cases:
       - line: 7
         rule: image-scale
         message: a scale and a height
+  - title: A scale beside a figwidth, the alias of width, is skipped
+    source: |
+      ```{figure} graph.png
+      :figwidth: 300px
+      :scale: 50%
+      ```
+    skips:
+      - line: 3
+        rule: image-scale
+        message: a scale and a width
   # proof-kind
   - title: A capitalised proof kind is lower-cased
     source: |

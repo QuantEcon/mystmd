@@ -18,9 +18,10 @@ export const imageScale: UpgradeRule = {
         const entries = optionEntries(lines, block).filter((entry) => !entry.nested);
         const scale = entries.find((entry) => entry.key === 'scale');
         if (!scale) return;
-        const size = entries.find((entry) => /^(width|w|height|h)$/.test(entry.key ?? ''));
+        // mystmd takes `w` and `figwidth` (on a figure) for a width, `h` for a height
+        const size = entries.find((entry) => /^(width|w|figwidth|height|h)$/.test(entry.key ?? ''));
         if (size) {
-          const dimension = size.key!.startsWith('w') ? 'width' : 'height';
+          const dimension = size.key === 'height' || size.key === 'h' ? 'height' : 'width';
           api.skip(
             scale.line,
             `{${block.name}} has both a scale and a ${dimension}, left untouched`,
