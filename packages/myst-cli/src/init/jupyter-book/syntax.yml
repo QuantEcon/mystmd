@@ -793,6 +793,31 @@ cases:
       The HTML text, with {cite:p}`key`.
 
       After.
+  - title: '{only} latex deleted between two lines leaves a blank line, so that they stay apart'
+    source: |
+      A paragraph.
+      ```{only} latex
+      The LaTeX text.
+      ```
+      Another paragraph.
+
+      | a | b |
+      |---|---|
+      | 1 | 2 |
+      ```{only} latex
+      A note for the PDF.
+      ```
+      Text after the table.
+    result: |
+      A paragraph.
+
+      Another paragraph.
+
+      | a | b |
+      |---|---|
+      | 1 | 2 |
+
+      Text after the table.
   - title: '{only} html inside another directive keeps the indentation of the content'
     source: |
       :::{note}

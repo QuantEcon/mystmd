@@ -58,16 +58,16 @@ export const onlyDirective: UpgradeRule = {
         const start = block.open;
         let end = blockEnd(block);
         if (format === 'latex' || !body.length) {
-          // Delete the block, and one of the blank lines that surrounded it
-          if (
-            end < lines.length &&
-            !lines[end].trim() &&
-            (start === 0 || !lines[start - 1].trim())
-          ) {
+          // Delete the block, and one of the blank lines that surrounded it;
+          // between two lines that are not blank, one blank line stays, so
+          // that a paragraph does not join the next one, nor text a table
+          const blankBefore = start === 0 || !lines[start - 1].trim();
+          const blankAfter = end === lines.length || !lines[end].trim();
+          if (end < lines.length && !lines[end].trim() && blankBefore) {
             end += 1;
           }
           api.change(block.open, before, '');
-          api.replace(start, end, []);
+          api.replace(start, end, blankBefore || blankAfter ? [] : ['']);
           return;
         }
         // The body keeps blank lines around it, so it stays its own block
