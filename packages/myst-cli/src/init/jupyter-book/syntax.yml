@@ -585,39 +585,92 @@ cases:
       - line: 6
         rule: doc-links
         message: missing
-  - title: A directive in a blockquote, or left open, fails, and what it holds is left alone
+  - title: A code cell or a raw block in a blockquote fails, as rules act on them
+    source: |
+      > ```{code-cell} ipython3
+      > :hide-output: false
+      > x = 1
+      > ```
+
+      > ```{raw} html
+      > <div id="qe-notebook-header"></div>
+      > ```
+    failures:
+      - line: 1
+        rule: unread-directive
+        message: '{code-cell} is opened on the line of a list item or in a blockquote'
+      - line: 6
+        rule: unread-directive
+        message: '{raw}'
+  - title: A maths block in a blockquote passes, as no rule acts on it, and its body is code
+    source: |
+      > ```{math}
+      > :label: rate
+      >
+      > x = {cite}`a`
+      > ```
+
+      See {cite}`b`.
+    result: |
+      > ```{math}
+      > :label: rate
+      >
+      > x = {cite}`a`
+      > ```
+
+      See {cite:p}`b`.
+  - title: A note in a blockquote or on the line of a list item passes, and its body is upgraded
     context:
       path: page.md
       files: [page.md]
     source: |
       > ```{note}
-      > See {doc}`missing`.
+      > See {doc}`missing` and {cite}`a`.
       > ```
 
-      Then {cite}`a`.
+      1. ```{note}
+         Also {cite}`b`.
+         ```
 
-      :::{note}
-      ```{code-cell} ipython3
-      :hide-output: true
-      ```
+      Then {cite}`c`.
     result: |
       > ```{note}
-      > See {doc}`missing`.
+      > See {doc}`missing` and {cite:p}`a`.
       > ```
 
-      Then {cite:p}`a`.
+      1. ```{note}
+         Also {cite:p}`b`.
+         ```
 
+      Then {cite:p}`c`.
+    failures:
+      - line: 2
+        rule: doc-links
+        message: missing
+  - title: A note left open passes, and the code cell in it hides nothing after it
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
       :::{note}
       ```{code-cell} ipython3
-      :hide-output: true
+      :hide-output: false
+
+      u(1.0)
       ```
+
+      See {doc}`missing` and {cite}`a`.
+    result: |
+      :::{note}
+      ```{code-cell} ipython3
+      u(1.0)
+      ```
+
+      See {doc}`missing` and {cite:p}`a`.
     failures:
-      - line: 1
-        rule: unread-directive
-        message: blockquote
-      - line: 7
-        rule: unread-directive
-        message: closing fence
+      - line: 8
+        rule: doc-links
+        message: missing
   - title: A directive written inside a code cell is code, and does not fail
     source: |
       ```{code-cell} ipython3

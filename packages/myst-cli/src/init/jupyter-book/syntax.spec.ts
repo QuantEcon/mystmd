@@ -142,4 +142,19 @@ describe('collectLabels', () => {
     ];
     expect(collectLabels(source)).toEqual(['intro', 'sec:a.b/c-1_2+@*|<>', 'café-math']);
   });
+
+  test('reads the label of a directive in a blockquote, or on the line of a list item', () => {
+    const source = [
+      '> ```{math}',
+      '> :label: quoted-math',
+      '>',
+      '> x',
+      '> ```',
+      '',
+      '1. ```{figure} a.png',
+      '   :name: listed-figure',
+      '   ```',
+    ];
+    expect(collectLabels(source)).toEqual(['quoted-math', 'listed-figure']);
+  });
 });

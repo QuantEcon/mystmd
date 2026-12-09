@@ -21,8 +21,9 @@
  *
  * A directive the parser finds that the scanner does not open, one opened on
  * the line of a list item or in a blockquote, or one left open, is listed as
- * unread: its lines are not prose, no block opens or closes on them, and the
- * upgrade fails on it rather than guess where it ends.
+ * unread, for the rules that act on it to fail. Its lines are classified as
+ * the scanner would classify them: its fences are not prose and open no block,
+ * and its body is code for a listing and content otherwise.
  */
 
 import { createTokenizer, tokensToMyst } from 'myst-parser';
@@ -82,8 +83,17 @@ export type ScannedDocument = {
   fence: boolean[];
   /** 0-based index of the first line after the frontmatter */
   frontmatterEnd: number;
-  /** 0-based opening lines of the directives the parser finds that the scanner does not open */
-  unread: number[];
+  /** The directives the parser finds that the scanner does not open, in document order */
+  unread: UnreadDirective[];
+};
+
+export type UnreadDirective = {
+  /** 0-based index of the opening line */
+  open: number;
+  /** The directive name, as written */
+  name: string;
+  /** The options, as the parser reads them */
+  options: Record<string, unknown>;
 };
 
 function scanOptions(lines: string[], open: number, close: number) {
@@ -102,6 +112,8 @@ function scanOptions(lines: string[], open: number, close: number) {
 
 type LineRange = { start: number; end: number };
 
+type ParsedDirective = LineRange & { name: string; options: Record<string, unknown> };
+
 /**
  * The lines `[start, end]` of the code blocks that mystmd's parser finds,
  * fenced or indented, and of its directives, at any depth, outermost first
@@ -111,17 +123,23 @@ type LineRange = { start: number; end: number };
  * `{exercise}`) included. A directive, a code cell among them, is not a code
  * block.
  */
-function parseBlocks(lines: string[]): { code: LineRange[]; directives: LineRange[] } {
+function parseBlocks(lines: string[]): { code: LineRange[]; directives: ParsedDirective[] } {
   const content = lines.join('\n');
   const tree = tokensToMyst(content, createTokenizer().parse(content, {}));
-  const ranges = (type: string) =>
-    (selectAll(type, tree) as GenericNode[])
-      .filter(({ position }) => position)
-      .map(({ position }) => ({
-        start: position!.start.line - 1,
-        end: Math.min(position!.end.line, lines.length) - 1,
-      }));
-  return { code: ranges('code'), directives: ranges('mystDirective') };
+  const nodes = (type: string) =>
+    (selectAll(type, tree) as GenericNode[]).filter(({ position }) => position);
+  const range = ({ position }: GenericNode) => ({
+    start: position!.start.line - 1,
+    end: Math.min(position!.end.line, lines.length) - 1,
+  });
+  return {
+    code: nodes('code').map(range),
+    directives: nodes('mystDirective').map((node) => ({
+      ...range(node),
+      name: node.name as string,
+      options: node.options ?? {},
+    })),
+  };
 }
 
 /**
@@ -241,23 +259,31 @@ export function scanDocument(lines: string[]): ScannedDocument {
     mark(skip, range);
   });
   // A directive whose opening line the scanner cannot read (on the line of a
-  // list item, in a blockquote) is skipped whole, so that its closing fence
-  // does not open a block
-  parsed.directives
-    .filter(({ start }) => !opensDirective(lines[start]))
-    .forEach((range) => {
-      mark(skip, range);
+  // list item, in a blockquote) is classified as the scanner would classify
+  // it: its fences are not prose, and open no block, and the body of a
+  // listing is code
+  parsed.directives.forEach(({ start, end, name }) => {
+    if (doc.code[start] || opensDirective(lines[start])) return;
+    const marker = /(`{3,}|:{3,}|~{3,})\s*\{/.exec(lines[start])?.[1] ?? '```';
+    // Its last line closes it when it is a bare fence, after any blockquote markers
+    const closed =
+      end > start && new RegExp(`^[\\s>]*\\${marker[0]}{${marker.length},}\\s*$`).test(lines[end]);
+    (closed ? [start, end] : [start]).forEach((line) => {
+      doc.fence[line] = true;
+      skip[line] = true;
     });
-  scanRange(lines, doc.frontmatterEnd, lines.length, undefined, doc, skip);
-  // A directive the scanner did not open, outside code, is unread: its lines,
-  // and the blocks found in it, are left alone
-  const opened = new Set(doc.blocks.map((block) => block.open));
-  parsed.directives.forEach((range) => {
-    if (opened.has(range.start) || doc.code[range.start]) return;
-    doc.unread.push(range.start);
-    mark(doc.code, range);
-    doc.blocks = doc.blocks.filter(({ open }) => open < range.start || open > range.end);
+    if (LISTING_DIRECTIVES.has(name)) {
+      const body = { start: start + 1, end: closed ? end - 1 : end };
+      mark(doc.code, body);
+      mark(skip, body);
+    }
   });
+  scanRange(lines, doc.frontmatterEnd, lines.length, undefined, doc, skip);
+  // A directive the scanner did not open, outside code, is unread
+  const opened = new Set(doc.blocks.map((block) => block.open));
+  doc.unread = parsed.directives
+    .filter(({ start }) => !opened.has(start) && !doc.code[start])
+    .map(({ start, name, options }) => ({ open: start, name, options }));
   // MyST comments are not prose either (HTML comments are marked by scanRange)
   lines.forEach((line, index) => {
     if (!doc.code[index] && !doc.fence[index] && /^\s*%/.test(line)) doc.code[index] = true;

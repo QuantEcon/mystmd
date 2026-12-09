@@ -16,7 +16,9 @@ function unquote(value: string) {
  *
  * Targets (`(label)=`), the `label` and `name` options of directives (as
  * option lines or in a `---` YAML block, where a `mystnb` figure keeps its
- * name) and the label after display maths (`$$ (label)`).
+ * name) and the label after display maths (`$$ (label)`). The options of a
+ * directive the scanner does not open (in a blockquote, say) are read by the
+ * parser.
  */
 export function collectLabels(lines: string[]): string[] {
   const doc = scanDocument(lines);
@@ -31,6 +33,11 @@ export function collectLabels(lines: string[]): string[] {
       const match = (block.options.yaml ? LABEL_KEY : LABEL_OPTION).exec(lines[k]);
       if (match) labels.add(unquote(match[1]));
     }
+  });
+  doc.unread.forEach(({ options }) => {
+    [options.label, options.name].forEach((label) => {
+      if (typeof label === 'string' && label) labels.add(label);
+    });
   });
   return [...labels];
 }

@@ -13,13 +13,18 @@ export { collectLabels } from './labels.js';
  *
  * Each rule sees the document as the rules before it left it. Block rules run
  * before inline rules, so that an inline rule also reaches the content a block
- * rule moved. A directive the rules cannot read fails first, as it is found.
+ * rule moved.
  */
-export const UPGRADE_RULES: UpgradeRule[] = [
-  unreadDirective,
+const REWRITE_RULES: UpgradeRule[] = [
   notebookHeader,
   hideOutputFalse,
   noExecuteTag,
   docLinks,
   citeParenthetical,
 ];
+
+/**
+ * Every rule, in the order it runs: a directive that a rewrite rule acts on
+ * but the upgrade cannot read fails first
+ */
+export const UPGRADE_RULES: UpgradeRule[] = [unreadDirective(REWRITE_RULES), ...REWRITE_RULES];
