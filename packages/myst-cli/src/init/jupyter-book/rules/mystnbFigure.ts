@@ -24,6 +24,7 @@ function yamlLine(key: string, value: string, indent: string): string[] {
  */
 export const mystnbFigure: UpgradeRule = {
   name: 'mystnb-figure',
+  directives: ['code-cell'],
   run(lines, api) {
     codeCells(api.doc.blocks)
       .filter((block) => block.options.yaml)

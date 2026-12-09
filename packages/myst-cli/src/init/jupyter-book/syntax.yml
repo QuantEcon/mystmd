@@ -2829,3 +2829,23 @@ cases:
       - line: 8
         rule: unread-directive
         message: '{bibliography}'
+  - title: A glued figure in a blockquote, or a raw html iframe on a list item's line, fails
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      > ```{glue:figure} a
+      > ```
+
+      - ```{raw} html
+        <iframe src="https://example.org/a"></iframe>
+        ```
+    failures:
+      - line: 6
+        rule: unread-directive
+        message: '{glue:figure} is opened on the line of a list item or in a blockquote'
+      - line: 9
+        rule: unread-directive
+        message: '{raw} is opened on the line of a list item or in a blockquote'

@@ -395,6 +395,7 @@ function misreadOptions(
  */
 export const glueFigure: UpgradeRule = {
   name: 'glue-figure',
+  directives: ['glue:figure'],
   run(lines, api) {
     const figures = api.doc.blocks.filter((block) => block.name === 'glue:figure');
     if (!figures.length) return;

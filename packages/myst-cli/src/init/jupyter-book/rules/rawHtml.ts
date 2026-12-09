@@ -58,6 +58,7 @@ function iframeHeight(attributes: Record<string, unknown>): string | undefined {
  */
 export const rawHtml: UpgradeRule = {
   name: 'raw-html',
+  directives: ['raw'],
   run(lines, api) {
     api.doc.blocks
       .filter((block) => block.name === 'raw')
