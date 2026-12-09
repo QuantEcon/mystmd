@@ -184,17 +184,19 @@ const LIST_STYLE_TO_HTML_TYPE: Record<string, string> = {
 };
 
 const list: Handler = (state, node) => {
-  if (node.ordered && (node.style || node.delimiter)) {
-    node.data = {
-      hProperties: {
-        type: LIST_STYLE_TO_HTML_TYPE[node.style] || undefined,
-        // The delimiter has no HTML attribute; expose a CSS hook, e.g. `(i)` markers
-        class:
-          node.delimiter && node.delimiter !== 'period' ? `delimiter-${node.delimiter}` : undefined,
-      },
-    };
+  const result = defaultHandlers.list(state, node) as Element;
+  if (!node.ordered) return result;
+  const type = LIST_STYLE_TO_HTML_TYPE[node.style];
+  if (type) result.properties.type = type;
+  // The delimiter has no HTML attribute; expose a CSS hook, e.g. `(i)` markers.
+  // Added to `className`, so it joins any class the default handler set (a
+  // task list's `contains-task-list`) in one `class` attribute.
+  if (node.delimiter && node.delimiter !== 'period') {
+    const existing = result.properties.className;
+    const classes = Array.isArray(existing) ? existing : existing ? [String(existing)] : [];
+    result.properties.className = [...classes, `delimiter-${node.delimiter}`];
   }
-  return defaultHandlers.list(state, node);
+  return result;
 };
 
 const code: Handler = (state, node) => {
