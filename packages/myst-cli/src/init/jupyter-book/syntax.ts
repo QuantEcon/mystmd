@@ -120,9 +120,11 @@ export async function planProjectSyntaxUpgrade(
     return ext == '.md' || ext == '.ipynb';
   });
   // A document that cannot be read fails on its own, so that every one is
-  // reported; a file git still lists but that is gone from disk is skipped
+  // reported; a file git still lists but that is gone from disk is skipped,
+  // and is no file of the project
   const report = createUpgradeReport();
   const documents: DocumentSource[] = [];
+  const missing = new Set<string>();
   const read = await Promise.all(
     documentPaths.map((path) => readDocument(path).catch((error: Error) => error)),
   );
@@ -130,6 +132,7 @@ export async function planProjectSyntaxUpgrade(
     const file = documentPaths[index];
     if (doc instanceof Error) {
       if ((doc as NodeJS.ErrnoException).code === 'ENOENT') {
+        missing.add(file);
         report.notices.push({
           file,
           line: 1,
@@ -163,12 +166,13 @@ export async function planProjectSyntaxUpgrade(
     });
   });
   const sortedLabels = [...labels].sort();
+  const presentFiles = files.filter((path) => !missing.has(path));
 
   const pending: SyntaxUpgradePlan['pending'] = [];
   for (const doc of documents) {
     const context: UpgradeContext = {
       path: doc.path,
-      files,
+      files: presentFiles,
       labels: sortedLabels,
       bibliography: opts.bibliography,
     };
