@@ -19,6 +19,8 @@ An alternative syntax, {ref}`setex-headings`, is also supported for level 1 and 
 
 To reference a heading in your text, you can use the `(target)=` syntax, see [{name}](#targeting-headers) for more.
 
+(heading-attributes)=
+
 ### Heading attributes
 
 A heading may end with a pandoc-style attribute block, which is stripped from the heading text:
@@ -26,9 +28,10 @@ A heading may end with a pandoc-style attribute block, which is stripped from th
 ```markdown
 ## Further Reading {.unnumbered}
 ## Introduction {#sec-intro}
+## Methods {#sec-methods .unnumbered}
 ```
 
-The recognized attributes are an identifier (`#id`, equivalent to placing a `(id)=` target before the heading), classes (`.class`), and numbering control: `.unnumbered` (or the pandoc shorthand `{-}`, or an explicit `enumerated=false`) excludes the heading from [heading numbering](./cross-references.md) without advancing the counter — the behavior of `\section*` in $\LaTeX$. A brace block containing anything else (for example `## The set {1, 2, 3}`) is left as literal text.
+The recognized attributes are an identifier (`#id`, equivalent to placing a `(id)=` target before the heading), classes (`.class`), and numbering control: `.unnumbered` (or the pandoc shorthand `{-}`, or an explicit `enumerated=false`) excludes the heading from [heading numbering](#header-numbering) without advancing the counter — the behavior of `\section*` in $\LaTeX$. An unnumbered heading can still be referenced, by its title. A brace block containing anything else (for example `## The set {1, 2, 3}`, or a second `#id`) is left as literal text, and so is an escaped `\{`. Attribute blocks work on both heading syntaxes, including headings inside directives.
 
 ## Inline Text Formatting
 
@@ -85,7 +88,7 @@ For numbered lists, you can start following lines with any number, meaning they 
 
 Following [Pandoc's `fancy_lists` extension](https://pandoc.org/MANUAL.html#extension-fancy_lists), ordered-list markers may also use letters or roman numerals, with a period, a parenthesis, or enclosing parentheses as the delimiter. The numbering style and start number are inferred from the first marker, and a `#` may be used in place of any subsequent numeral.
 
-```{myst}
+```markdown
 i. introduction
 ii. motivation
 
@@ -96,9 +99,27 @@ C)  third letter
 #)  fourth
 ```
 
-A list whose first marker is `i.` or `I.` is numbered with roman numerals; any other single letter starts an alphabetic list (`C)` above is the letter C, starting the list at 3). Changing the marker style — including the delimiter — starts a new list, and a single uppercase letter with a period (e.g. `B.`) must be followed by two spaces to count as a list marker, so initials in running text are not mistaken for lists.
+This makes three lists:
 
-The numbering style and delimiter are exported faithfully to LaTeX (via `enumitem` labels) and Typst, and recorded in HTML as the `<ol type="...">` attribute with a `delimiter-paren`/`delimiter-parens` class.
+```{list-table} The lists above
+:header-rows: 1
+- * Markers
+  * Numbering
+  * Starts at
+- * `i.`, `ii.`
+  * lower-case roman numerals, followed by a period
+  * i
+- * `(a)`, `(#)`
+  * lower-case letters, in parentheses
+  * a
+- * `C)`, `#)`
+  * upper-case letters, followed by a parenthesis
+  * C (the third item)
+```
+
+A list whose first marker is `i.` or `I.`, or a longer roman numeral such as `iv.`, is numbered with roman numerals; any other single letter starts an alphabetic list (`C)` above is the letter C, starting the list at 3). Changing the marker style — including the delimiter — starts a new list, and a single uppercase letter with a period (e.g. `B.`) must be followed by two spaces to count as a list marker, so initials in running text are not mistaken for lists.
+
+The numbering style and delimiter are recorded on the list (as `style` and `delimiter`), and exported to LaTeX (via `enumitem` labels), Typst and JATS. How a website shows them depends on its theme: the default themes show the items in order, but with decimal numbers.
 
 ## Task Lists
 

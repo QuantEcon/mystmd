@@ -49,6 +49,16 @@ mesh = TensorMesh([hx, hy])
 In @my-program, we create a mesh for simulation using [SimPEG](https://discretize.simpeg.xyz/).
 ````
 
+A captioned code block is numbered as "Program 1". To call it something else, set the `template` of the `code` kind in the [numbering](#numbering) frontmatter; it is used both in the caption and in references to the block:
+
+```yaml
+numbering:
+  code:
+    template: Listing %s
+```
+
+With [book numbering](#book-numbering), code blocks are numbered within each chapter, as Listing 1.1, 1.2, and so on.
+
 ## Numbering and Highlighting
 
 To add numbers and emphasis to lines use the {myst:directive}`code` directive. You can use {myst:directive}`code.linenos` which is a flag, with no value, and {myst:directive}`code.emphasize-lines` with a comma-separated list of line numbers to emphasize.

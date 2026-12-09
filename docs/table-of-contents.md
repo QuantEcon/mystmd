@@ -238,6 +238,43 @@ project:
 
 The index page (the first `toc` entry) is always searchable (even with `searchable: false`).
 
+(toc-book-sections)=
+
+### Book sections and parts
+
+In a book, add `section:` to a group of pages to say which part of the book they belong to: `frontmatter`, `chapters`, `appendices`, `backmatter` or `parts`. Every page in the group, at any depth, belongs to that section, unless a group inside it sets its own.
+
+```{code} yaml
+:filename: myst.yml
+version: 1
+project:
+  numbering:
+    book: true
+  toc:
+    - file: index.md
+    - title: Front matter
+      section: frontmatter
+      children:
+        - file: preface.md
+    - title: Foundations
+      section: parts
+      children:
+        - file: introduction.md
+        - file: methods.md
+    - title: Applications
+      section: parts
+      children:
+        - file: applications.md
+    - title: Appendices
+      section: appendices
+      children:
+        - file: data.md
+```
+
+A `section: parts` group is a part of the book. It is shown in the navigation as a divider, and its pages, one level below it, are chapters. With `numbering.book: true` the divider's title is numbered, as `Part I — Foundations` here. A group with any other section only labels its pages: its title is not shown in the navigation, and its pages stay at the level of the group.
+
+With [book numbering](#book-numbering) on, the section decides how its pages are numbered: in the example above, `introduction.md`, `methods.md` and `applications.md` are chapters 1, 2 and 3, `data.md` is appendix A, and `preface.md` is not numbered. Without book numbering, `section:` only shapes the navigation.
+
 ## In-page table of contents
 
 The {myst:directive}`toc` directive displays a list of titles and links for all headers that follow on the page. This can be done at the `project`, `page`, or `section`, level.
@@ -418,6 +455,8 @@ New users should use `myst.yml` instead.
 :::
 
 Jupyter Book v2 uses the MyST engine, but Jupyter Book v1 uses a different configuration structure that is designed for Sphinx. However, you can currently use a Jupyter Book v1 Table of Contents file (`_toc.yml`) with MyST.The documentation for this format is fully described in [Jupyter Book](https://jupyterbook.org/en/stable/structure/toc.html).
+
+To move a `_toc.yml` into `myst.yml`, along with the rest of a Jupyter Book v1 configuration and its syntax, see [](./upgrade-jupyter-book.md).
 
 
 ## Configure your Table of Contents in a separate file using `extend:`
