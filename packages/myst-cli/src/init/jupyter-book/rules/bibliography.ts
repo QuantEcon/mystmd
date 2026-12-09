@@ -14,6 +14,7 @@ function normalize(path: string) {
  */
 export const bibliographyArgument: UpgradeRule = {
   name: 'bibliography-argument',
+  directives: ['bibliography'],
   run(lines, api) {
     api.doc.blocks
       .filter((block) => block.name === 'bibliography' && block.argument.trim())

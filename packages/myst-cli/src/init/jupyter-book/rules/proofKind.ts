@@ -15,6 +15,7 @@ const PROOF_KINDS = new Set(
  */
 export const proofKind: UpgradeRule = {
   name: 'proof-kind',
+  directives: [/^prf:/i],
   run(lines, api) {
     api.doc.blocks
       .filter((block) => block.kind === 'directive' && /^prf:/i.test(block.name ?? ''))

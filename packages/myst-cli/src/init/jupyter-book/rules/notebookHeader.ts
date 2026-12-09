@@ -19,6 +19,7 @@ export function isNotebookHeader(body: string[]): boolean {
  */
 export const notebookHeader: UpgradeRule = {
   name: 'notebook-header',
+  directives: ['raw'],
   run(lines, api) {
     api.doc.blocks
       .filter((block) => block.name === 'raw' && isNotebookHeader(blockBody(lines, block)))

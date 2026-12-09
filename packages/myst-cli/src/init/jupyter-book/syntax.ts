@@ -16,6 +16,7 @@ import {
   collectGlueLabels,
   collectLabels,
   mystnbCodeCellFailure,
+  unreadDirective,
 } from './rules/index.js';
 
 export type { UpgradeChange, UpgradeContext, UpgradeIssue, UpgradeReport } from './rule.js';
@@ -79,11 +80,27 @@ type DocumentSource =
   | { kind: 'markdown'; path: string; data: string }
   | { kind: 'notebook'; path: string; notebook: INotebookContent };
 
+/**
+ * Whether parsed JSON has what the upgrade reads of a notebook: cells, each with a source
+ */
+function isNotebook(value: any): value is INotebookContent {
+  return (
+    Array.isArray(value?.cells) &&
+    value.cells.every(
+      (cell: any) => typeof cell?.source === 'string' || Array.isArray(cell?.source),
+    )
+  );
+}
+
 async function readDocument(path: string): Promise<DocumentSource | undefined> {
   const { ext } = parse(path);
   const data = (await fs.readFile(path)).toString();
   if (ext === '.md') return { kind: 'markdown', path, data };
-  if (ext === '.ipynb') return { kind: 'notebook', path, notebook: JSON.parse(data) };
+  if (ext === '.ipynb') {
+    const notebook = JSON.parse(data);
+    if (!isNotebook(notebook)) throw new Error('not a notebook: no list of cells with sources');
+    return { kind: 'notebook', path, notebook };
+  }
   return undefined;
 }
 
@@ -110,9 +127,35 @@ export async function planProjectSyntaxUpgrade(
     const { ext } = parse(path);
     return ext == '.md' || ext == '.ipynb';
   });
-  const documents = (await Promise.all(documentPaths.map(readDocument))).filter(
-    (doc): doc is DocumentSource => !!doc,
+  // A document that cannot be read fails on its own, so that every one is
+  // reported; a file git still lists but that is gone from disk is skipped
+  const report = createUpgradeReport();
+  const documents: DocumentSource[] = [];
+  const read = await Promise.all(
+    documentPaths.map((path) => readDocument(path).catch((error: Error) => error)),
   );
+  read.forEach((doc, index) => {
+    const file = documentPaths[index];
+    if (doc instanceof Error) {
+      if ((doc as NodeJS.ErrnoException).code === 'ENOENT') {
+        report.notices.push({
+          file,
+          line: 1,
+          rule: 'read',
+          message: 'listed by git but missing on disk, skipped',
+        });
+      } else {
+        report.failures.push({
+          file,
+          line: 1,
+          rule: 'read',
+          message: `the document could not be read: ${doc.message}`,
+        });
+      }
+    } else if (doc) {
+      documents.push(doc);
+    }
+  });
 
   // Every label in the project, for the rules that resolve links
   const labels = new Set<string>();
@@ -139,7 +182,6 @@ export async function planProjectSyntaxUpgrade(
     });
   });
 
-  const report = createUpgradeReport();
   const pending: SyntaxUpgradePlan['pending'] = [];
   for (const doc of documents) {
     const context: UpgradeContext = {
@@ -250,9 +292,14 @@ export async function upgradeProjectSyntax(session: ISession, opts: SyntaxUpgrad
 const LEGACY_RULES: UpgradeRule[] = [
   {
     name: 'glossary',
+    directives: ['glossary'],
     run(lines, api) {
-      const result = upgradeGlossary([...lines], (line, before, after) =>
-        api.change(line, before, after),
+      // A glossary the upgrade cannot read has failed: it is left as it is
+      const unread = new Set(api.doc.unread.map(({ open }) => open));
+      const result = upgradeGlossary(
+        [...lines],
+        (line, before, after) => api.change(line, before, after),
+        unread,
       );
       if (result) api.replace(0, lines.length, result);
     },
@@ -266,6 +313,16 @@ const LEGACY_RULES: UpgradeRule[] = [
       if (result) api.replace(0, lines.length, result);
     },
   },
+];
+
+/**
+ * Every rule, in the order it runs: a directive that a rule acts on but the
+ * upgrade cannot read fails first
+ */
+const RULES: UpgradeRule[] = [
+  unreadDirective([...UPGRADE_RULES, ...LEGACY_RULES]),
+  ...UPGRADE_RULES,
+  ...LEGACY_RULES,
 ];
 
 type Edit = { start: number; end: number; replacement: string[] };
@@ -351,10 +408,12 @@ export async function upgradeContent(
 ): Promise<string[] | undefined> {
   const context = opts.context ?? {};
   const report = opts.report ?? createUpgradeReport();
-  const rules = opts.rules ?? [...UPGRADE_RULES, ...LEGACY_RULES];
+  const rules = opts.rules ?? RULES;
   let lines = [...documentLines];
   let origin = lines.map((_, index) => index);
   let didUpgrade = false;
+  // Scanning parses the document, so a scan serves every rule until one edits the lines
+  let doc = scanDocument(lines);
 
   for (const rule of rules) {
     const edits: Edit[] = [];
@@ -366,7 +425,7 @@ export async function upgradeContent(
     });
     const api: RuleAPI = {
       context,
-      doc: scanDocument(lines),
+      doc,
       replace: (start, end, replacement) => edits.push({ start, end, replacement }),
       change: (line, before, after, note) =>
         report.changes.push({ ...locate(line), before, after, ...(note ? { note } : {}) }),
@@ -379,6 +438,7 @@ export async function upgradeContent(
     const next = applyEdits(lines, origin, edits, rule.name);
     if (next.lines.join('\n') !== lines.join('\n')) didUpgrade = true;
     ({ lines, origin } = next);
+    doc = scanDocument(lines);
   }
 
   return didUpgrade ? lines : undefined;
@@ -400,6 +460,7 @@ function upgradeNotes(documentLines: string[], onChange?: ChangeCallback): strin
     const name = (item as any).name as string;
     return name.match(caseInsensitivePattern) && !name.match(admonitionPattern);
   });
+  let didUpgrade = false;
   mixedCaseAdmonitions.forEach((node) => {
     const start = node.position!.start.line;
 
@@ -411,19 +472,27 @@ function upgradeNotes(documentLines: string[], onChange?: ChangeCallback): strin
       // Replace it with :::{foo} or ```{foo}
       (_, prefix, name) => `${prefix}{${name.toLowerCase()}}`,
     );
+    // A fence that is indented or quoted is not matched: it is left as it is,
+    // and no change is reported
+    if (newLine === documentLines[start - 1]) return;
     onChange?.(start - 1, documentLines[start - 1], newLine);
     documentLines[start - 1] = newLine;
+    didUpgrade = true;
   });
 
   // Update the file
-  if (mixedCaseAdmonitions.length) {
+  if (didUpgrade) {
     return documentLines;
   } else {
     return undefined;
   }
 }
 
-function upgradeGlossary(documentLines: string[], onChange?: ChangeCallback): string[] | undefined {
+function upgradeGlossary(
+  documentLines: string[],
+  onChange?: ChangeCallback,
+  skip?: Set<number>,
+): string[] | undefined {
   const data = documentLines.join('\n');
   const mdast = mystParse(data);
   const glossaryNodes = selectAll('mystDirective[name=glossary]', mdast);
@@ -432,6 +501,8 @@ function upgradeGlossary(documentLines: string[], onChange?: ChangeCallback): st
   let editOffset = 0;
   let didUpgrade = false;
   for (const node of glossaryNodes) {
+    // A glossary opened on a line to skip (0-based) is left alone
+    if (skip?.has(node.position!.start.line - 1)) continue;
     const nodeLines = ((node as any).value as string).split(SPLIT_PATTERN);
 
     // A glossary that is already a MyST definition list is left alone

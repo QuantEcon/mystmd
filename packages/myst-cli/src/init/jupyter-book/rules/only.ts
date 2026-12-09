@@ -1,5 +1,5 @@
 import type { Block } from '../blocks.js';
-import { blockBody, blockEnd } from '../blocks.js';
+import { blockBody, blockEnd, scanDocument } from '../blocks.js';
 import type { UpgradeRule } from '../rule.js';
 import { excerpt } from '../rule.js';
 
@@ -18,6 +18,20 @@ function hasAncestor(block: Block, ancestor: Block | string) {
 }
 
 /**
+ * The lines of a document with every `{only} latex` block blanked, as the
+ * `only` rule deletes them, so that the labels they define are not counted
+ */
+export function withoutLatexOnly(lines: string[]): string[] {
+  const result = [...lines];
+  scanDocument(lines)
+    .blocks.filter((block) => block.name === 'only' && block.argument.trim() === 'latex')
+    .forEach((block) => {
+      result.fill('', block.open, blockEnd(block));
+    });
+  return result;
+}
+
+/**
  * `{only} html` becomes its body, in place; `{only} latex` is deleted
  *
  * mystmd has no output-format conditionals, and no PDF build from these
@@ -25,6 +39,7 @@ function hasAncestor(block: Block, ancestor: Block | string) {
  */
 export const onlyDirective: UpgradeRule = {
   name: 'only',
+  directives: ['only'],
   run(lines, api) {
     api.doc.blocks
       .filter((block) => block.name === 'only')
@@ -58,24 +73,31 @@ export const onlyDirective: UpgradeRule = {
         const start = block.open;
         let end = blockEnd(block);
         if (format === 'latex' || !body.length) {
-          // Delete the block, and one of the blank lines that surrounded it
-          if (
-            end < lines.length &&
-            !lines[end].trim() &&
-            (start === 0 || !lines[start - 1].trim())
-          ) {
+          // Delete the block, and one of the blank lines that surrounded it;
+          // between two lines that are not blank, one blank line stays, so
+          // that a paragraph does not join the next one, nor text a table
+          const blankBefore = start === 0 || !lines[start - 1].trim();
+          const blankAfter = end === lines.length || !lines[end].trim();
+          if (end < lines.length && !lines[end].trim() && blankBefore) {
             end += 1;
           }
           api.change(block.open, before, '');
-          api.replace(start, end, []);
+          api.replace(start, end, blankBefore || blankAfter ? [] : ['']);
           return;
         }
-        // The body keeps blank lines around it, so it stays its own block
-        const replacement = [...body];
-        if (start > 0 && lines[start - 1].trim()) replacement.unshift('');
-        if (end < lines.length && lines[end].trim()) replacement.push('');
+        // The fences and the blank lines around the body go, and a body line
+        // that is reindented is replaced, each as an edit of its own, so that
+        // every body line keeps its source line in what later rules report.
+        // The body keeps blank lines around it, so it stays its own block.
+        let first = block.bodyStart;
+        while (!lines[first].trim()) first += 1;
+        const last = first + body.length - 1;
         api.change(block.open, before, excerpt(body));
-        api.replace(start, end, replacement);
+        api.replace(start, first, start > 0 && lines[start - 1].trim() ? [''] : []);
+        body.forEach((line, index) => {
+          if (line !== lines[first + index]) api.replace(first + index, first + index + 1, [line]);
+        });
+        api.replace(last + 1, end, end < lines.length && lines[end].trim() ? [''] : []);
       });
   },
 };

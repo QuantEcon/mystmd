@@ -74,6 +74,14 @@ describe('myst init on a legacy Jupyter Book', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('may produce output'));
     expect(fs.readFileSync(path.join(dir, 'intro.md'), 'utf-8')).toContain('```{figure} #glue-a');
   });
+
+  it('stops on a notebook it cannot read, naming it, and writes nothing', async () => {
+    fs.writeFileSync(path.join(dir, 'intro.md'), '# Intro\n');
+    fs.writeFileSync(path.join(dir, 'broken.ipynb'), '');
+    const before = listFiles(dir);
+    await expect(init(new Session(), {})).rejects.toThrow('broken.ipynb:1: [read]');
+    expect(listFiles(dir)).toEqual(before);
+  });
 });
 
 describe('myst upgrade', () => {
@@ -126,6 +134,16 @@ describe('myst upgrade', () => {
     expect(fs.readFileSync('myst.yml', 'utf-8')).toContain('url: https://numpy.org/doc/stable');
     await upgrade(new Session(), { backup: false });
     expect(fs.readFileSync('intro.md', 'utf-8')).toBe('# Intro\n\nSee {any}`numpy.array`.\n');
+  });
+
+  it('does not count a label in an {only} latex block as a target, as the block is deleted', async () => {
+    inProject({
+      'intro.md': '# Intro\n\nSee [the note](pdf-note).\n',
+      'notes.md': '# Notes\n\n```{only} latex\n(pdf-note)=\nA note for the PDF.\n```\n',
+    });
+    await expect(upgrade(new Session(), { syntaxOnly: true, backup: false })).rejects.toThrow(
+      'intro.md:3: [label-links] link to "pdf-note" is neither a target in the project nor a file',
+    );
   });
 
   it('finds a page not yet added to git, and leaves out the files git ignores', async () => {
@@ -203,5 +221,36 @@ describe('myst upgrade', () => {
         message: expect.stringMatching(/^mystnb code_prompt_show .*mystmd#114/),
       },
     ]);
+  });
+
+  it('reports every document it cannot read as a failure, and writes nothing', async () => {
+    inProject({
+      'intro.md': 'See {doc}`intro`.\n',
+      'empty.ipynb': '',
+      'corrupt.ipynb': '{"cells": [',
+      'no-cells.ipynb': '{}',
+    });
+    await expect(
+      upgrade(new Session(), { syntaxOnly: true, backup: false, report: 'report.json' }),
+    ).rejects.toThrow('could not be upgraded');
+    const report = JSON.parse(fs.readFileSync('report.json', 'utf-8'));
+    expect(report.failures.map(({ file, rule }: any) => ({ file, rule }))).toEqual([
+      { file: 'corrupt.ipynb', rule: 'read' },
+      { file: 'empty.ipynb', rule: 'read' },
+      { file: 'no-cells.ipynb', rule: 'read' },
+    ]);
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See {doc}`intro`.\n');
+  });
+
+  it('skips a file git lists that is missing on disk, with a notice', async () => {
+    inProject({ 'intro.md': 'See {doc}`intro`.\n', 'gone.md': '# Gone\n' });
+    execSync('git init -q && git add -A', { cwd: dir });
+    fs.rmSync('gone.md');
+    await upgrade(new Session(), { syntaxOnly: true, backup: false, report: 'report.json' });
+    const report = JSON.parse(fs.readFileSync('report.json', 'utf-8'));
+    expect(report.notices.map(({ file, rule }: any) => ({ file, rule }))).toEqual([
+      { file: 'gone.md', rule: 'read' },
+    ]);
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See [](./intro.md).\n');
   });
 });

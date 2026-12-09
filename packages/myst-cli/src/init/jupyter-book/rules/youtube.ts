@@ -8,6 +8,7 @@ import type { UpgradeRule } from '../rule.js';
  */
 export const youtube: UpgradeRule = {
   name: 'youtube',
+  directives: ['youtube'],
   run(lines, api) {
     api.doc.blocks
       .filter((block) => block.name === 'youtube')

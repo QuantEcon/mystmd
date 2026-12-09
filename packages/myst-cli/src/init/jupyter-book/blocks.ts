@@ -12,7 +12,23 @@
  * content (a code cell, a code block, a raw block, maths), which are treated
  * as code, as an unnamed fence is. A listing left open runs to the end of its
  * container, as markdown-it closes it.
+ *
+ * What is code is settled by mystmd's own parser: every line of a code block
+ * it finds, fenced or indented, in a list item, a blockquote or a directive
+ * body, is code, and no block opens or closes on it. The fence rules alone
+ * miss a fence opened on the line of a list item (and take its closing fence
+ * for an opening one) and indented code.
+ *
+ * A directive the parser finds that the scanner does not open, one opened on
+ * the line of a list item or in a blockquote, or one left open, is listed as
+ * unread, for the rules that act on it to fail. Its lines are classified as
+ * the scanner would classify them: its fences are not prose and open no block,
+ * and its body is code for a listing and content otherwise.
  */
+
+import { createTokenizer, tokensToMyst } from 'myst-parser';
+import type { GenericNode } from 'myst-common';
+import { selectAll } from 'unist-util-select';
 
 const FENCE_OPEN = /^(\s*)(`{3,}|:{3,}|~{3,})\s*(?:\{([^}\s]+)\})?\s*(.*?)\s*$/;
 
@@ -61,12 +77,23 @@ export type Block = {
 export type ScannedDocument = {
   /** Every block, outermost first, in document order: a closed one, or a listing left open */
   blocks: Block[];
-  /** Lines that are not Markdown prose: frontmatter, listing bodies, MyST and HTML comments */
+  /** Lines that are not Markdown prose: frontmatter, code blocks, listing bodies, MyST and HTML comments */
   code: boolean[];
   /** Lines that open or close a block */
   fence: boolean[];
   /** 0-based index of the first line after the frontmatter */
   frontmatterEnd: number;
+  /** The directives the parser finds that the scanner does not open, in document order */
+  unread: UnreadDirective[];
+};
+
+export type UnreadDirective = {
+  /** 0-based index of the opening line */
+  open: number;
+  /** The directive name, as written */
+  name: string;
+  /** The options, as the parser reads them */
+  options: Record<string, unknown>;
 };
 
 function scanOptions(lines: string[], open: number, close: number) {
@@ -83,26 +110,68 @@ function scanOptions(lines: string[], open: number, close: number) {
   return { start: open + 1, end: k, yaml: false };
 }
 
+type LineRange = { start: number; end: number };
+
+type ParsedDirective = LineRange & { name: string; options: Record<string, unknown> };
+
+/**
+ * The lines `[start, end]` of the code blocks that mystmd's parser finds,
+ * fenced or indented, and of its directives, at any depth, outermost first
+ *
+ * The tree is taken before directives run, so that the body of every
+ * directive is parsed, one that mystmd does not know (an `{only}`, an
+ * `{exercise}`) included. A directive, a code cell among them, is not a code
+ * block.
+ */
+function parseBlocks(lines: string[]): { code: LineRange[]; directives: ParsedDirective[] } {
+  const content = lines.join('\n');
+  const tree = tokensToMyst(content, createTokenizer().parse(content, {}));
+  const nodes = (type: string) =>
+    (selectAll(type, tree) as GenericNode[]).filter(({ position }) => position);
+  const range = ({ position }: GenericNode) => ({
+    start: position!.start.line - 1,
+    end: Math.min(position!.end.line, lines.length) - 1,
+  });
+  return {
+    code: nodes('code').map(range),
+    directives: nodes('mystDirective').map((node) => ({
+      ...range(node),
+      name: node.name as string,
+      options: node.options ?? {},
+    })),
+  };
+}
+
+/**
+ * Whether a line opens a directive as the scanner reads one
+ */
+function opensDirective(line: string): boolean {
+  return FENCE_OPEN.exec(line)?.[3] !== undefined;
+}
+
 function scanRange(
   lines: string[],
   from: number,
   to: number,
   parent: Block | undefined,
   doc: ScannedDocument,
+  skip: boolean[],
 ) {
   let i = from;
   while (i < to) {
+    // A line of a code block, or of a directive the scanner cannot read, is
+    // not scanned: no block or comment opens on it
+    if (skip[i]) {
+      i += 1;
+      continue;
+    }
     // An HTML comment that opens a line is an HTML block: it runs to the end
     // of the line holding its `-->`, or to the end of its container, and no
-    // fence inside it opens a block
-    const comment = HTML_COMMENT_OPEN.exec(lines[i]);
-    if (comment) {
+    // fence inside it opens a block. The opening line counts, as markdown-it
+    // counts it, so `<!-->` and `<!--->` end where they start
+    if (HTML_COMMENT_OPEN.test(lines[i])) {
       let end = i;
-      let searchFrom = comment[0].length;
-      while (end < to - 1 && !lines[end].includes('-->', searchFrom)) {
-        end += 1;
-        searchFrom = 0;
-      }
+      while (end < to - 1 && !lines[end].includes('-->')) end += 1;
       for (let k = i; k <= end; k++) doc.code[k] = true;
       i = end + 1;
       continue;
@@ -120,7 +189,7 @@ function scanRange(
     }
     const close = closingFence(marker);
     let end = i + 1;
-    while (end < to && !close.test(lines[end])) end += 1;
+    while (end < to && (skip[end] || !close.test(lines[end]))) end += 1;
     const closed = end < to;
     const isDirective = name !== undefined;
     // An unnamed colon fence is a container, not code
@@ -156,7 +225,7 @@ function scanRange(
       if (options.yaml) {
         for (let k = options.start; k < options.end; k++) doc.code[k] = true;
       }
-      scanRange(lines, block.bodyStart, end, block, doc);
+      scanRange(lines, block.bodyStart, end, block, doc, skip);
     }
     i = end + 1;
   }
@@ -171,6 +240,7 @@ export function scanDocument(lines: string[]): ScannedDocument {
     code: lines.map(() => false),
     fence: lines.map(() => false),
     frontmatterEnd: 0,
+    unread: [],
   };
   if (lines[0]?.trim() === '---') {
     const end = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
@@ -179,7 +249,41 @@ export function scanDocument(lines: string[]): ScannedDocument {
       for (let k = 0; k <= end; k++) doc.code[k] = true;
     }
   }
-  scanRange(lines, doc.frontmatterEnd, lines.length, undefined, doc);
+  const parsed = parseBlocks(lines);
+  const skip = lines.map(() => false);
+  const mark = (marks: boolean[], { start, end }: LineRange) => {
+    for (let k = start; k <= end; k++) marks[k] = true;
+  };
+  parsed.code.forEach((range) => {
+    mark(doc.code, range);
+    mark(skip, range);
+  });
+  // A directive whose opening line the scanner cannot read (on the line of a
+  // list item, in a blockquote) is classified as the scanner would classify
+  // it: its fences are not prose, and open no block, and the body of a
+  // listing is code
+  parsed.directives.forEach(({ start, end, name }) => {
+    if (doc.code[start] || opensDirective(lines[start])) return;
+    const marker = /(`{3,}|:{3,}|~{3,})\s*\{/.exec(lines[start])?.[1] ?? '```';
+    // Its last line closes it when it is a bare fence, after any blockquote markers
+    const closed =
+      end > start && new RegExp(`^[\\s>]*\\${marker[0]}{${marker.length},}\\s*$`).test(lines[end]);
+    (closed ? [start, end] : [start]).forEach((line) => {
+      doc.fence[line] = true;
+      skip[line] = true;
+    });
+    if (LISTING_DIRECTIVES.has(name)) {
+      const body = { start: start + 1, end: closed ? end - 1 : end };
+      mark(doc.code, body);
+      mark(skip, body);
+    }
+  });
+  scanRange(lines, doc.frontmatterEnd, lines.length, undefined, doc, skip);
+  // A directive the scanner did not open, outside code, is unread
+  const opened = new Set(doc.blocks.map((block) => block.open));
+  doc.unread = parsed.directives
+    .filter(({ start }) => !opened.has(start) && !doc.code[start])
+    .map(({ start, name, options }) => ({ open: start, name, options }));
   // MyST comments are not prose either (HTML comments are marked by scanRange)
   lines.forEach((line, index) => {
     if (!doc.code[index] && !doc.fence[index] && /^\s*%/.test(line)) doc.code[index] = true;
@@ -190,10 +294,12 @@ export function scanDocument(lines: string[]): ScannedDocument {
 /**
  * The end of an inline HTML comment that starts at `i`, one past its `-->`,
  * or `-1` when no closed comment starts there
+ *
+ * `<!-->` and `<!--->` end where they start: they hide nothing after them.
  */
 function htmlCommentEnd(text: string, i: number): number {
   if (!text.startsWith('<!--', i)) return -1;
-  const close = text.indexOf('-->', i + 4);
+  const close = text.indexOf('-->', i + 2);
   return close < 0 ? -1 : close + 3;
 }
 
