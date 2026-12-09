@@ -141,11 +141,11 @@ header
         myst_to_ipynb:
           header: |
             <div align="right">
-              <a href="https://quantecon.org/"><img width="250px" src="https://assets.quantecon.org/img/qe-menubar-logo.svg" alt="QuantEcon"></a>
+              <a href="https://example.org/"><img width="200px" src="https://example.org/logo.svg" alt="Example"></a>
             </div>
     ```
 
-    Set in `myst.yml`, it applies to every page, including a `myst.yml` that gets it through `extends:`. A page can switch it off with `header: ''` in its own frontmatter settings. A page that sets any `myst_to_ipynb` key replaces the project's whole `myst_to_ipynb` object.
+    Set in `myst.yml`, or in a file it `extends:`, it applies to every page. A page can switch it off with `header: ''` in its own frontmatter settings. A page that sets any `myst_to_ipynb` key replaces the project's whole `myst_to_ipynb` object.
 
 (setting:error_rules)=
 
