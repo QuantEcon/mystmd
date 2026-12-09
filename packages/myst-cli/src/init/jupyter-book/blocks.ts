@@ -30,7 +30,8 @@ import { createTokenizer, tokensToMyst } from 'myst-parser';
 import type { GenericNode } from 'myst-common';
 import { selectAll } from 'unist-util-select';
 
-const FENCE_OPEN = /^(\s*)(`{3,}|:{3,}|~{3,})\s*(?:\{([^}\s]+)\})?\s*(.*?)\s*$/;
+// mystmd trims the name in the braces: `{ note }` is a `{note}`
+const FENCE_OPEN = /^(\s*)(`{3,}|:{3,}|~{3,})\s*(?:\{\s*([^}\s]+)\s*\})?\s*(.*?)\s*$/;
 
 const closingFence = (marker: string) => new RegExp(`^\\s*\\${marker[0]}{${marker.length},}\\s*$`);
 
@@ -157,7 +158,7 @@ function parseBlocks(lines: string[]): { code: LineRange[]; directives: ParsedDi
   return {
     code: nodes('code').filter(holdsCode).map(range),
     directives: nodes('mystDirective')
-      .filter((node) => lines[range(node).start].includes(`{${node.name}}`))
+      .filter((node) => namesDirective(lines[range(node).start], node.name))
       .map((node) => ({
         ...range(node),
         name: node.name as string,
@@ -173,6 +174,14 @@ function indentWidth(prefix: string): number {
   let width = 0;
   for (const c of prefix) width = c === '\t' ? width + 4 - (width % 4) : width + 1;
   return width;
+}
+
+/**
+ * Whether a line names a directive in braces, as mystmd reads a name (`{note}`, `{ note }`)
+ */
+export function namesDirective(line: string, name: string): boolean {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\{\\s*${escaped}\\s*\\}`).test(line);
 }
 
 /**

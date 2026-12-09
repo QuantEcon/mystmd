@@ -866,6 +866,32 @@ cases:
       > ```{raw} html
       """
       ```
+  - title: A directive name with spaces in its braces is read as mystmd reads it
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      ```{note }
+      See {doc}`missing` and {cite}`a`.
+      ```
+
+      ```{ code-cell } ipython3
+      :tags: [skip-execution, no-execute]
+      x = 1
+      ```
+    result: |
+      ```{note }
+      See {doc}`missing` and {cite:p}`a`.
+      ```
+
+      ```{ code-cell } ipython3
+      :tags: [skip-execution]
+      x = 1
+      ```
+    failures:
+      - line: 2
+        rule: doc-links
+        message: missing
   # cite-parenthetical
   - title: Plain {cite} becomes {cite:p}, in prose, directive bodies and footnotes
     source: |
