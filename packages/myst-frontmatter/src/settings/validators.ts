@@ -8,6 +8,7 @@ import {
 } from 'simple-validators';
 import type { ProjectSettings } from './types.js';
 import { validateMystToTexSettings } from './validatorsMystToTex.js';
+import { validateMystToIpynbSettings } from './validatorsMystToIpynb.js';
 import { validateParserSettings } from './validatorsParser.js';
 
 const OUTPUT_REMOVAL_OPTIONS: Required<ProjectSettings>['output_stderr'][] = [
@@ -23,6 +24,7 @@ export const PROJECT_SETTINGS = [
   'output_stdout',
   'output_matplotlib_strings',
   'myst_to_tex',
+  'myst_to_ipynb',
   'parser',
   'infer_dois_from_urls',
 ];
@@ -31,6 +33,7 @@ export const PROJECT_SETTINGS_ALIAS = {
   stdout_output: 'output_stdout',
   mystToTex: 'myst_to_tex',
   tex: 'myst_to_tex', // The default is the renderer, not the parser
+  mystToIpynb: 'myst_to_ipynb',
   inferDoisFromUrls: 'infer_dois_from_urls',
 };
 
@@ -72,6 +75,13 @@ export function validateProjectAndPageSettings(
       incrementOptions('myst_to_tex', opts),
     );
     if (myst_to_tex) output.myst_to_tex = myst_to_tex;
+  }
+  if (defined(settings.myst_to_ipynb)) {
+    const myst_to_ipynb = validateMystToIpynbSettings(
+      settings.myst_to_ipynb,
+      incrementOptions('myst_to_ipynb', opts),
+    );
+    if (myst_to_ipynb) output.myst_to_ipynb = myst_to_ipynb;
   }
   if (defined(settings.parser)) {
     const parser = validateParserSettings(settings.parser, incrementOptions('parser', opts));

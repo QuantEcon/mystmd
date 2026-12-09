@@ -1,0 +1,77 @@
+title: mystToIpynb
+frontmatter: project
+cases:
+  - title: header string
+    raw:
+      settings:
+        myst_to_ipynb:
+          header: <div id="qe-notebook-header">logo</div>
+    normalized:
+      settings:
+        myst_to_ipynb:
+          header: <div id="qe-notebook-header">logo</div>
+  - title: camelCase alias
+    raw:
+      settings:
+        mystToIpynb:
+          header: A header
+    normalized:
+      settings:
+        myst_to_ipynb:
+          header: A header
+  - title: multi-line header kept verbatim
+    raw:
+      settings:
+        myst_to_ipynb:
+          header: |
+            <div align="right">
+                    <a href="https://quantecon.org/">QuantEcon</a>
+            </div>
+    normalized:
+      settings:
+        myst_to_ipynb:
+          header: |
+            <div align="right">
+                    <a href="https://quantecon.org/">QuantEcon</a>
+            </div>
+  - title: empty header kept
+    raw:
+      settings:
+        myst_to_ipynb:
+          header: ''
+    normalized:
+      settings:
+        myst_to_ipynb:
+          header: ''
+  - title: unknown option
+    raw:
+      settings:
+        myst_to_ipynb:
+          unknown: unknown
+    warnings: 1
+    normalized: {}
+  - title: unknown option beside a header
+    raw:
+      settings:
+        myst_to_ipynb:
+          header: A header
+          footer: A footer
+    warnings: 1
+    normalized:
+      settings:
+        myst_to_ipynb:
+          header: A header
+  - title: header that is not a string
+    raw:
+      settings:
+        myst_to_ipynb:
+          header:
+            - a list
+    errors: 1
+    normalized: {}
+  - title: settings that are not an object
+    raw:
+      settings:
+        myst_to_ipynb: a header
+    errors: 1
+    normalized: {}

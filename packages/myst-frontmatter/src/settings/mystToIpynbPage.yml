@@ -1,0 +1,21 @@
+title: mystToIpynb on a page
+frontmatter: page
+cases:
+  - title: a page's header
+    raw:
+      settings:
+        myst_to_ipynb:
+          header: A page header
+    normalized:
+      settings:
+        myst_to_ipynb:
+          header: A page header
+  - title: an empty header switches the project's off
+    raw:
+      settings:
+        myst_to_ipynb:
+          header: ''
+    normalized:
+      settings:
+        myst_to_ipynb:
+          header: ''
