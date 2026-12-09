@@ -288,4 +288,14 @@ describe('myst upgrade', () => {
     ]);
     expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See [](./intro.md).\n');
   });
+
+  it('fails on a {doc} to a file git lists that is missing on disk', async () => {
+    inProject({ 'intro.md': 'See {doc}`gone`.\n', 'gone.md': '# Gone\n' });
+    execSync('git init -q && git add -A', { cwd: dir });
+    fs.rmSync('gone.md');
+    await expect(upgrade(new Session(), { syntaxOnly: true, backup: false })).rejects.toThrow(
+      'intro.md:1: [doc-links] {doc} target "gone"',
+    );
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See {doc}`gone`.\n');
+  });
 });
