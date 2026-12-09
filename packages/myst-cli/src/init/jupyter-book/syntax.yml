@@ -1599,3 +1599,44 @@ cases:
       - line: 1
         rule: bibliography-argument
         message: _static/quant-econ.bib
+  # unread-directive, on the directives these rules act on
+  - title: An {only} or a {prf:Theorem} in a blockquote fails, as rules act on them
+    source: |
+      > ```{only} html
+      > Text.
+      > ```
+
+      > ```{prf:Theorem}
+      > Text.
+      > ```
+    failures:
+      - line: 1
+        rule: unread-directive
+        message: '{only} is opened on the line of a list item or in a blockquote'
+      - line: 5
+        rule: unread-directive
+        message: '{prf:Theorem} is opened on the line of a list item or in a blockquote'
+  - title: A youtube video, a figure, an image or a bibliography on a list item's line fails
+    source: |
+      - ```{youtube} rZS2LGiurKY
+        ```
+      - ```{figure} graph.png
+        :scale: 50%
+        ```
+      - ```{image} graph.png
+        ```
+      - ```{bibliography} references.bib
+        ```
+    failures:
+      - line: 1
+        rule: unread-directive
+        message: '{youtube}'
+      - line: 3
+        rule: unread-directive
+        message: '{figure}'
+      - line: 6
+        rule: unread-directive
+        message: '{image}'
+      - line: 8
+        rule: unread-directive
+        message: '{bibliography}'

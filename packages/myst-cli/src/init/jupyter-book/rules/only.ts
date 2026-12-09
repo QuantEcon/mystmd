@@ -39,6 +39,7 @@ export function withoutLatexOnly(lines: string[]): string[] {
  */
 export const onlyDirective: UpgradeRule = {
   name: 'only',
+  directives: ['only'],
   run(lines, api) {
     api.doc.blocks
       .filter((block) => block.name === 'only')

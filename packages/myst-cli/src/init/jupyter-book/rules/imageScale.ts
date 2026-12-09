@@ -11,6 +11,7 @@ const SCALE = /^(\d+(?:\.\d+)?)\s*%?$/;
  */
 export const imageScale: UpgradeRule = {
   name: 'image-scale',
+  directives: ['figure', 'image'],
   run(lines, api) {
     api.doc.blocks
       .filter((block) => block.name === 'figure' || block.name === 'image')
