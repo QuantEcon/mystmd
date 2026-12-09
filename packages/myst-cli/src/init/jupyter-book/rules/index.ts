@@ -13,6 +13,8 @@ import { onlyDirective, withoutLatexOnly } from './only.js';
 import { proofKind } from './proofKind.js';
 import { youtube } from './youtube.js';
 
+export { unreadDirective } from './unreadDirective.js';
+
 /**
  * Every target label a document defines, but for those in an `{only} latex`
  * block: the `only` rule deletes it, so they are not targets after the upgrade

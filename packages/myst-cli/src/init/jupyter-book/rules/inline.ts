@@ -40,12 +40,30 @@ export function rewriteRoles(
     for (const role of findRoles(segment.text)) {
       const line = segment.start + lineOfOffset(segment.text, role.start);
       const replacement = rewrite(role, line);
-      if (replacement !== undefined) {
+      if (replacement === undefined) continue;
+      const bang = role.start - 1;
+      if (
+        replacement.startsWith('[') &&
+        segment.text[bang] === '!' &&
+        !isEscaped(segment.text, bang)
+      ) {
+        // A link written after a `!` would be an image: the `!` is escaped
+        rewrites.push({ start: bang, end: role.end, replacement: `\\!${replacement}` });
+      } else {
         rewrites.push({ start: role.start, end: role.end, replacement });
       }
     }
     applyRewrites(lines, api, segment, rewrites);
   }
+}
+
+/**
+ * Whether the character at `index` is escaped by the backslashes before it
+ */
+function isEscaped(text: string, index: number): boolean {
+  let k = index - 1;
+  while (k >= 0 && text[k] === '\\') k--;
+  return (index - 1 - k) % 2 === 1;
 }
 
 /**
@@ -87,8 +105,10 @@ export function explicitTitle(content: string): { text?: string; target: string 
 }
 
 /**
- * Escape the brackets in link text, so that the text cannot end the link early
+ * Escape the brackets in link text, and a backslash that ends it, so that the
+ * text cannot end the link early or escape its closing bracket
  */
 export function escapeLinkText(text: string): string {
-  return text.replace(/(?<!\\)([[\]])/g, '\\$1');
+  // An escape is kept as it is; a bracket, or a backslash with nothing after it, is escaped
+  return text.replace(/\\[\s\S]?|[[\]]/g, (match) => (match.length === 2 ? match : `\\${match}`));
 }

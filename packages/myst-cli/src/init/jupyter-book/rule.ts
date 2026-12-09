@@ -81,6 +81,12 @@ export type RuleAPI = {
 export type UpgradeRule = {
   /** The name used in reports */
   name: string;
+  /**
+   * The directives the rule converts or checks, matched as the rule matches
+   * them: a name exactly, a pattern as it tests. A directive the upgrade
+   * cannot read fails when a rule names it.
+   */
+  directives?: (string | RegExp)[];
   run(lines: string[], api: RuleAPI): void;
 };
 

@@ -4,6 +4,7 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { createUpgradeReport, upgradeContent } from './syntax.js';
 import type { UpgradeContext } from './syntax.js';
+import { collectLabels } from './rules/index.js';
 
 type TestFile = {
   cases: TestCase[];
@@ -91,5 +92,69 @@ describe('upgradeContent', () => {
       { rule: 'glossary', line: 1 },
       { rule: 'admonition-case', line: 8 },
     ]);
+  });
+
+  test('reports no change for a mixed-case admonition name it leaves as it is', async () => {
+    const source = [
+      ':::{Warning}',
+      'Careful.',
+      ':::',
+      '',
+      '> ```{Note}',
+      '> A note.',
+      '> ```',
+      '',
+      '- An item',
+      '',
+      '  :::{Tip}',
+      '  A tip.',
+      '  :::',
+    ];
+    const report = createUpgradeReport();
+    const result = await upgradeContent(source, { context: { path: 'page.md' }, report });
+    expect(result).toEqual([':::{warning}', ...source.slice(1)]);
+    expect(report.changes.map(({ rule, line }) => ({ rule, line }))).toEqual([
+      { rule: 'admonition-case', line: 1 },
+    ]);
+  });
+});
+
+describe('collectLabels', () => {
+  test('counts a (label)= target only when mystmd takes it for one', () => {
+    const source = [
+      '(intro)=',
+      '# Intro',
+      '',
+      '(sec:a.b/c-1_2+@*|<>)=',
+      '',
+      '(café-eq)=',
+      '',
+      '(50%)=',
+      '',
+      '(x[1])=',
+      '',
+      `(${'x'.repeat(101)})=`,
+      '',
+      '```{math}',
+      ':label: café-math',
+      'x',
+      '```',
+    ];
+    expect(collectLabels(source)).toEqual(['intro', 'sec:a.b/c-1_2+@*|<>', 'café-math']);
+  });
+
+  test('reads the label of a directive in a blockquote, or on the line of a list item', () => {
+    const source = [
+      '> ```{math}',
+      '> :label: quoted-math',
+      '>',
+      '> x',
+      '> ```',
+      '',
+      '1. ```{figure} a.png',
+      '   :name: listed-figure',
+      '   ```',
+    ];
+    expect(collectLabels(source)).toEqual(['quoted-math', 'listed-figure']);
   });
 });

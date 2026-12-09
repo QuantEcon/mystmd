@@ -20,6 +20,7 @@ function optionValue(value: string, yaml: boolean): string {
  */
 export const hideOutputFalse: UpgradeRule = {
   name: 'hide-output-false',
+  directives: ['code-cell'],
   run(lines, api) {
     codeCells(api.doc.blocks).forEach((block) => {
       const remove = new Set<number>();
