@@ -72,11 +72,27 @@ type DocumentSource =
   | { kind: 'markdown'; path: string; data: string }
   | { kind: 'notebook'; path: string; notebook: INotebookContent };
 
+/**
+ * Whether parsed JSON has what the upgrade reads of a notebook: cells, each with a source
+ */
+function isNotebook(value: any): value is INotebookContent {
+  return (
+    Array.isArray(value?.cells) &&
+    value.cells.every(
+      (cell: any) => typeof cell?.source === 'string' || Array.isArray(cell?.source),
+    )
+  );
+}
+
 async function readDocument(path: string): Promise<DocumentSource | undefined> {
   const { ext } = parse(path);
   const data = (await fs.readFile(path)).toString();
   if (ext === '.md') return { kind: 'markdown', path, data };
-  if (ext === '.ipynb') return { kind: 'notebook', path, notebook: JSON.parse(data) };
+  if (ext === '.ipynb') {
+    const notebook = JSON.parse(data);
+    if (!isNotebook(notebook)) throw new Error('not a notebook: no list of cells with sources');
+    return { kind: 'notebook', path, notebook };
+  }
   return undefined;
 }
 
@@ -103,9 +119,35 @@ export async function planProjectSyntaxUpgrade(
     const { ext } = parse(path);
     return ext == '.md' || ext == '.ipynb';
   });
-  const documents = (await Promise.all(documentPaths.map(readDocument))).filter(
-    (doc): doc is DocumentSource => !!doc,
+  // A document that cannot be read fails on its own, so that every one is
+  // reported; a file git still lists but that is gone from disk is skipped
+  const report = createUpgradeReport();
+  const documents: DocumentSource[] = [];
+  const read = await Promise.all(
+    documentPaths.map((path) => readDocument(path).catch((error: Error) => error)),
   );
+  read.forEach((doc, index) => {
+    const file = documentPaths[index];
+    if (doc instanceof Error) {
+      if ((doc as NodeJS.ErrnoException).code === 'ENOENT') {
+        report.notices.push({
+          file,
+          line: 1,
+          rule: 'read',
+          message: 'listed by git but missing on disk, skipped',
+        });
+      } else {
+        report.failures.push({
+          file,
+          line: 1,
+          rule: 'read',
+          message: `the document could not be read: ${doc.message}`,
+        });
+      }
+    } else if (doc) {
+      documents.push(doc);
+    }
+  });
 
   // Every label in the project, for the rules that resolve links
   const labels = new Set<string>();
@@ -122,7 +164,6 @@ export async function planProjectSyntaxUpgrade(
   });
   const sortedLabels = [...labels].sort();
 
-  const report = createUpgradeReport();
   const pending: SyntaxUpgradePlan['pending'] = [];
   for (const doc of documents) {
     const context: UpgradeContext = {

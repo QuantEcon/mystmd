@@ -60,6 +60,14 @@ describe('myst init on a legacy Jupyter Book', () => {
     expect(listFiles(dir)).toEqual(before);
     expect(fs.existsSync(path.join(dir, '.gitignore'))).toBe(false);
   });
+
+  it('stops on a notebook it cannot read, naming it, and writes nothing', async () => {
+    fs.writeFileSync(path.join(dir, 'intro.md'), '# Intro\n');
+    fs.writeFileSync(path.join(dir, 'broken.ipynb'), '');
+    const before = listFiles(dir);
+    await expect(init(new Session(), {})).rejects.toThrow('broken.ipynb:1: [read]');
+    expect(listFiles(dir)).toEqual(before);
+  });
 });
 
 describe('myst upgrade', () => {
@@ -125,5 +133,36 @@ describe('myst upgrade', () => {
     expect(fs.readFileSync('.ipynb_checkpoints/intro-checkpoint.md', 'utf-8')).toBe(
       'See {doc}`gone`.\n',
     );
+  });
+
+  it('reports every document it cannot read as a failure, and writes nothing', async () => {
+    inProject({
+      'intro.md': 'See {doc}`intro`.\n',
+      'empty.ipynb': '',
+      'corrupt.ipynb': '{"cells": [',
+      'no-cells.ipynb': '{}',
+    });
+    await expect(
+      upgrade(new Session(), { syntaxOnly: true, backup: false, report: 'report.json' }),
+    ).rejects.toThrow('could not be upgraded');
+    const report = JSON.parse(fs.readFileSync('report.json', 'utf-8'));
+    expect(report.failures.map(({ file, rule }: any) => ({ file, rule }))).toEqual([
+      { file: 'corrupt.ipynb', rule: 'read' },
+      { file: 'empty.ipynb', rule: 'read' },
+      { file: 'no-cells.ipynb', rule: 'read' },
+    ]);
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See {doc}`intro`.\n');
+  });
+
+  it('skips a file git lists that is missing on disk, with a notice', async () => {
+    inProject({ 'intro.md': 'See {doc}`intro`.\n', 'gone.md': '# Gone\n' });
+    execSync('git init -q && git add -A', { cwd: dir });
+    fs.rmSync('gone.md');
+    await upgrade(new Session(), { syntaxOnly: true, backup: false, report: 'report.json' });
+    const report = JSON.parse(fs.readFileSync('report.json', 'utf-8'));
+    expect(report.notices.map(({ file, rule }: any) => ({ file, rule }))).toEqual([
+      { file: 'gone.md', rule: 'read' },
+    ]);
+    expect(fs.readFileSync('intro.md', 'utf-8')).toBe('See [](./intro.md).\n');
   });
 });
