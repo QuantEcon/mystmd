@@ -967,6 +967,37 @@ cases:
       - line: 10
         rule: doc-links
         message: missing
+  - title: A glossary or admonition the parser misplaces in a body with --- after its options fails
+    source: |
+      ````{note}
+      ---
+      class: dropdown
+      ---
+      Text
+
+      :::{glossary}
+      foo
+        The foo.
+      bar
+        The bar.
+      :::
+      After the glossary.
+
+      ```{Tip}
+      A tip.
+      ```
+
+      ---
+
+      More.
+      ````
+    failures:
+      - line: 8
+        rule: glossary
+        message: cannot be read
+      - line: 16
+        rule: admonition-case
+        message: cannot be read
   # cite-parenthetical
   - title: Plain {cite} becomes {cite:p}, in prose, directive bodies and footnotes
     source: |
