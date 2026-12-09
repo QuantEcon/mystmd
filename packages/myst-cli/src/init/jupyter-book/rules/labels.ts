@@ -1,6 +1,8 @@
 import { scanDocument } from '../blocks.js';
 
-const TARGET = /^\s*\(([^()\s]+)\)=\s*$/;
+// mystmd's own pattern for a target (`TARGET_PATTERN` in markdown-it-myst's
+// `block.ts`): a label of other characters is not a target, so not counted
+const TARGET = /^\s*\(([a-zA-Z0-9|@<>*./_\-+:]{1,100})\)=\s*$/;
 const LABEL_OPTION = /^\s*:(?:label|name):\s*(.+?)\s*$/;
 const LABEL_KEY = /^\s*(?:label|name):\s*(.+?)\s*$/;
 const MATH_LABEL = /\$\$\s*\(([^()\s]+)\)\s*$/;

@@ -4,6 +4,7 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { createUpgradeReport, upgradeContent } from './syntax.js';
 import type { UpgradeContext } from './syntax.js';
+import { collectLabels } from './rules/index.js';
 
 type TestFile = {
   cases: TestCase[];
@@ -115,5 +116,30 @@ describe('upgradeContent', () => {
     expect(report.changes.map(({ rule, line }) => ({ rule, line }))).toEqual([
       { rule: 'admonition-case', line: 1 },
     ]);
+  });
+});
+
+describe('collectLabels', () => {
+  test('counts a (label)= target only when mystmd takes it for one', () => {
+    const source = [
+      '(intro)=',
+      '# Intro',
+      '',
+      '(sec:a.b/c-1_2+@*|<>)=',
+      '',
+      '(café-eq)=',
+      '',
+      '(50%)=',
+      '',
+      '(x[1])=',
+      '',
+      `(${'x'.repeat(101)})=`,
+      '',
+      '```{math}',
+      ':label: café-math',
+      'x',
+      '```',
+    ];
+    expect(collectLabels(source)).toEqual(['intro', 'sec:a.b/c-1_2+@*|<>', 'café-math']);
   });
 });
