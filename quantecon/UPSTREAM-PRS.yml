@@ -203,11 +203,14 @@ upstream_candidates:
       QuantEcon/mystmd#51) — mention it in the upstream PR description.
 
       a5e906a1 changes the list handler in packages/myst-to-html/src/schema.ts
-      (and its tests) so a fancy ordered task list gets one class attribute;
-      the same squash also carries fork-only myst-to-ipynb and bun.lock
-      changes, which stay out of the upstream PR. Since upstream's move to
-      unified 11 (jupyter-book/mystmd#3107), 1fd33e3f no longer replays
-      cleanly on schema.ts, so the port needs a manual pass there anyway.
+      (and its tests) so a fancy ordered task list gets one class attribute.
+      The same squash also carries fork-only myst-to-ipynb and bun.lock
+      changes, so do NOT cherry-pick it: port only its myst-to-html part,
+      with `git checkout a5e906a1 -- packages/myst-to-html/src/schema.ts
+      packages/myst-to-html/tests/html.spec.ts` on the upstream branch,
+      then commit. Since upstream's move to unified 11
+      (jupyter-book/mystmd#3107), 1fd33e3f no longer replays cleanly on
+      schema.ts either, so the fancy-lists port is a manual pass there.
 
   - id: cite-code-span
     title: Citation scanner respects inline code-span boundaries
