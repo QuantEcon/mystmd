@@ -349,6 +349,163 @@ cases:
       ```{code-cell} ipython3
       :hide-output: true
       ```
+  # code blocks, as mystmd's parser finds them
+  - title: A fence opened on the line of a list item is code, and its closing fence opens nothing
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      1. ```python
+         x = 1
+         ```
+
+      See {doc}`page` and {cite}`a`.
+
+      ```
+      {cite}`key`
+      ```
+
+      Then {cite}`b`.
+    result: |
+      1. ```python
+         x = 1
+         ```
+
+      See [](./page.md) and {cite:p}`a`.
+
+      ```
+      {cite}`key`
+      ```
+
+      Then {cite:p}`b`.
+  - title: '{doc} to a missing page after a fence opened on the line of a list item fails'
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      - ```python
+        x = 1
+        ```
+
+      See {doc}`missing`.
+    failures:
+      - line: 5
+        rule: doc-links
+        message: missing
+  - title: Indented code is code, so no role in it is rewritten or failed
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      Write a reference as:
+
+          See {doc}`missing` and {cite}`key`.
+
+      Then {cite}`a`.
+    result: |
+      Write a reference as:
+
+          See {doc}`missing` and {cite}`key`.
+
+      Then {cite:p}`a`.
+  - title: A code cell shown as indented code is left untouched
+    source: |
+      A cell is written:
+
+          ```{code-cell} ipython3
+          :hide-output: false
+          :tags: [no-execute]
+
+          u(2.0)
+          ```
+  - title: 'A code cell indented by a tab is code, so its :hide-output: true does not fail'
+    source: "Text\n\n\t```{code-cell} ipython3\n\t:hide-output: true\n\t```\n"
+  - title: Indented code in a list item, and code in a blockquote, are code
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      - Write:
+
+            {cite}`key` and {doc}`missing`
+
+      - Then {cite}`a`.
+
+      > ```
+      > {cite}`quoted`
+      > ```
+    result: |
+      - Write:
+
+            {cite}`key` and {doc}`missing`
+
+      - Then {cite:p}`a`.
+
+      > ```
+      > {cite}`quoted`
+      > ```
+  - title: Indented code in the body of a directive mystmd does not know is code
+    source: |
+      ```{exercise}
+      :label: ex-1
+
+      Run:
+
+          {cite}`key`
+
+      and cite {cite}`a`.
+      ```
+    result: |
+      ```{exercise}
+      :label: ex-1
+
+      Run:
+
+          {cite}`key`
+
+      and cite {cite:p}`a`.
+      ```
+  - title: A fence in indented code does not close the directive around it
+    source: |
+      ```{note}
+      Write:
+
+          ```
+
+      Then {cite}`a`.
+      ```
+
+      After {cite}`b`.
+    result: |
+      ```{note}
+      Write:
+
+          ```
+
+      Then {cite:p}`a`.
+      ```
+
+      After {cite:p}`b`.
+  - title: An unnamed colon fence is code, as mystmd parses it
+    source: |
+      :::
+      {cite}`key`
+      :::
+  - title: A code cell in a list item is still upgraded
+    source: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         :hide-output: false
+
+         u(2.0)
+         ```
+    result: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         u(2.0)
+         ```
   # cite-parenthetical
   - title: Plain {cite} becomes {cite:p}, in prose, directive bodies and footnotes
     source: |

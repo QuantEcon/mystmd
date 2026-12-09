@@ -332,6 +332,8 @@ export async function upgradeContent(
   let lines = [...documentLines];
   let origin = lines.map((_, index) => index);
   let didUpgrade = false;
+  // Scanning parses the document, so a scan serves every rule until one edits the lines
+  let doc = scanDocument(lines);
 
   for (const rule of rules) {
     const edits: Edit[] = [];
@@ -343,7 +345,7 @@ export async function upgradeContent(
     });
     const api: RuleAPI = {
       context,
-      doc: scanDocument(lines),
+      doc,
       replace: (start, end, replacement) => edits.push({ start, end, replacement }),
       change: (line, before, after) => report.changes.push({ ...locate(line), before, after }),
       fail: (line, message) => report.failures.push({ ...locate(line), message }),
@@ -355,6 +357,7 @@ export async function upgradeContent(
     const next = applyEdits(lines, origin, edits, rule.name);
     if (next.lines.join('\n') !== lines.join('\n')) didUpgrade = true;
     ({ lines, origin } = next);
+    doc = scanDocument(lines);
   }
 
   return didUpgrade ? lines : undefined;

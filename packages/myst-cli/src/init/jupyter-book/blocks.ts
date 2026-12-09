@@ -12,7 +12,17 @@
  * content (a code cell, a code block, a raw block, maths), which are treated
  * as code, as an unnamed fence is. A listing left open runs to the end of its
  * container, as markdown-it closes it.
+ *
+ * What is code is settled by mystmd's own parser: every line of a code block
+ * it finds, fenced or indented, in a list item, a blockquote or a directive
+ * body, is code, and no block opens or closes on it. The fence rules alone
+ * miss a fence opened on the line of a list item (and take its closing fence
+ * for an opening one) and indented code.
  */
+
+import { createTokenizer, tokensToMyst } from 'myst-parser';
+import type { GenericNode } from 'myst-common';
+import { selectAll } from 'unist-util-select';
 
 const FENCE_OPEN = /^(\s*)(`{3,}|:{3,}|~{3,})\s*(?:\{([^}\s]+)\})?\s*(.*?)\s*$/;
 
@@ -61,7 +71,7 @@ export type Block = {
 export type ScannedDocument = {
   /** Every block, outermost first, in document order: a closed one, or a listing left open */
   blocks: Block[];
-  /** Lines that are not Markdown prose: frontmatter, listing bodies, MyST and HTML comments */
+  /** Lines that are not Markdown prose: frontmatter, code blocks, listing bodies, MyST and HTML comments */
   code: boolean[];
   /** Lines that open or close a block */
   fence: boolean[];
@@ -83,15 +93,43 @@ function scanOptions(lines: string[], open: number, close: number) {
   return { start: open + 1, end: k, yaml: false };
 }
 
+/**
+ * The lines of the code blocks that mystmd's parser finds, fenced or
+ * indented, at any depth
+ *
+ * The tree is taken before directives run, so that the body of every
+ * directive is parsed, one that mystmd does not know (an `{only}`, an
+ * `{exercise}`) included. A directive, a code cell among them, is not a code
+ * block.
+ */
+function codeBlockLines(lines: string[]): boolean[] {
+  const code = lines.map(() => false);
+  const content = lines.join('\n');
+  const tree = tokensToMyst(content, createTokenizer().parse(content, {}));
+  (selectAll('code', tree) as GenericNode[]).forEach(({ position }) => {
+    if (!position) return;
+    for (let k = position.start.line - 1; k < position.end.line && k < code.length; k++) {
+      code[k] = true;
+    }
+  });
+  return code;
+}
+
 function scanRange(
   lines: string[],
   from: number,
   to: number,
   parent: Block | undefined,
   doc: ScannedDocument,
+  codeBlock: boolean[],
 ) {
   let i = from;
   while (i < to) {
+    // A line of a code block is code: no block or comment opens on it
+    if (codeBlock[i]) {
+      i += 1;
+      continue;
+    }
     // An HTML comment that opens a line is an HTML block: it runs to the end
     // of the line holding its `-->`, or to the end of its container, and no
     // fence inside it opens a block
@@ -120,7 +158,7 @@ function scanRange(
     }
     const close = closingFence(marker);
     let end = i + 1;
-    while (end < to && !close.test(lines[end])) end += 1;
+    while (end < to && (codeBlock[end] || !close.test(lines[end]))) end += 1;
     const closed = end < to;
     const isDirective = name !== undefined;
     // An unnamed colon fence is a container, not code
@@ -156,7 +194,7 @@ function scanRange(
       if (options.yaml) {
         for (let k = options.start; k < options.end; k++) doc.code[k] = true;
       }
-      scanRange(lines, block.bodyStart, end, block, doc);
+      scanRange(lines, block.bodyStart, end, block, doc, codeBlock);
     }
     i = end + 1;
   }
@@ -179,7 +217,11 @@ export function scanDocument(lines: string[]): ScannedDocument {
       for (let k = 0; k <= end; k++) doc.code[k] = true;
     }
   }
-  scanRange(lines, doc.frontmatterEnd, lines.length, undefined, doc);
+  const codeBlock = codeBlockLines(lines);
+  codeBlock.forEach((isCode, index) => {
+    if (isCode) doc.code[index] = true;
+  });
+  scanRange(lines, doc.frontmatterEnd, lines.length, undefined, doc, codeBlock);
   // MyST comments are not prose either (HTML comments are marked by scanRange)
   lines.forEach((line, index) => {
     if (!doc.code[index] && !doc.fence[index] && /^\s*%/.test(line)) doc.code[index] = true;
