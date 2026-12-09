@@ -122,6 +122,11 @@ type ParsedDirective = LineRange & { name: string; options: Record<string, unkno
  * directive is parsed, one that mystmd does not know (an `{only}`, an
  * `{exercise}`) included. A directive, a code cell among them, is not a code
  * block.
+ *
+ * A node is kept only where the source holds it: the parser shifts the lines
+ * in a directive body that has `---` lines after a YAML option block, and a
+ * shifted range would hide prose. A code block's text must follow a fence on
+ * its first line, or be indented there; a directive's first line must name it.
  */
 function parseBlocks(lines: string[]): { code: LineRange[]; directives: ParsedDirective[] } {
   const content = lines.join('\n');
@@ -132,14 +137,42 @@ function parseBlocks(lines: string[]): { code: LineRange[]; directives: ParsedDi
     start: position!.start.line - 1,
     end: Math.min(position!.end.line, lines.length) - 1,
   });
-  return {
-    code: nodes('code').map(range),
-    directives: nodes('mystDirective').map((node) => ({
-      ...range(node),
-      name: node.name as string,
-      options: node.options ?? {},
-    })),
+  const holdsCode = (node: GenericNode) => {
+    const { start, end } = range(node);
+    const text: string[] = (node.value ?? '').split('\n');
+    // Whether the text is found from line `start + offset`, indented when it must be
+    const at = (offset: number, indented: boolean) =>
+      text.every((line, j) => {
+        const source = lines[start + offset + j];
+        if (start + offset + j > end || !source?.endsWith(line)) return false;
+        if (!indented || !line.trim()) return true;
+        return indentWidth(source.slice(0, source.length - line.length)) >= 4;
+      });
+    const fenced =
+      /(`{3,}|~{3,}|:{3,})/.test(lines[start]) &&
+      at(1, false) &&
+      (end === start + text.length || /^[\s>]*(`{3,}|~{3,}|:{3,})\s*$/.test(lines[end]));
+    return fenced || at(0, true);
   };
+  return {
+    code: nodes('code').filter(holdsCode).map(range),
+    directives: nodes('mystDirective')
+      .filter((node) => lines[range(node).start].includes(`{${node.name}}`))
+      .map((node) => ({
+        ...range(node),
+        name: node.name as string,
+        options: node.options ?? {},
+      })),
+  };
+}
+
+/**
+ * The width of the text before a line's content, a tab reaching the next multiple of 4
+ */
+function indentWidth(prefix: string): number {
+  let width = 0;
+  for (const c of prefix) width = c === '\t' ? width + 4 - (width % 4) : width + 1;
+  return width;
 }
 
 /**

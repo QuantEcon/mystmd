@@ -671,6 +671,102 @@ cases:
       - line: 8
         rule: doc-links
         message: missing
+  - title: Code in a directive body with --- after YAML options is found where it is
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      ````{note}
+      ---
+      class: dropdown
+      ---
+      Text
+
+      ```python
+      x
+      ```
+
+      After the code {cite}`a` and {doc}`missing`.
+
+      ---
+
+      More {cite}`b`.
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+      ````
+    result: |
+      ````{note}
+      ---
+      class: dropdown
+      ---
+      Text
+
+      ```python
+      x
+      ```
+
+      After the code {cite:p}`a` and {doc}`missing`.
+
+      ---
+
+      More {cite:p}`b`.
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+      ````
+    failures:
+      - line: 18
+        rule: hide-output-false
+      - line: 11
+        rule: doc-links
+        message: missing
+  - title: A directive in a directive body with --- after YAML options is found where it is
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      ````{note}
+      ---
+      class: dropdown
+      ---
+      Text
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+
+      After {cite}`a` and {doc}`missing`.
+
+      ---
+
+      More.
+      ````
+    result: |
+      ````{note}
+      ---
+      class: dropdown
+      ---
+      Text
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+
+      After {cite:p}`a` and {doc}`missing`.
+
+      ---
+
+      More.
+      ````
+    failures:
+      - line: 8
+        rule: hide-output-false
+      - line: 11
+        rule: doc-links
+        message: missing
   - title: A code cell left open in a list item fails, and hides nothing after the list
     context:
       path: page.md
