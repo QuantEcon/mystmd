@@ -4,11 +4,9 @@ short_title: Upgrade Jupyter Book 1
 description: The `myst upgrade` command converts a Jupyter Book 1 project's configuration and its Sphinx and MyST-NB syntax to MyST, and stops on anything it cannot convert.
 ---
 
-(myst-upgrade)=
-
 `myst upgrade` converts a Jupyter Book 1 project to the MyST CLI without asking any questions. It moves the configuration in `_config.yml` and `_toc.yml` into a `myst.yml`, and rewrites the Sphinx, MyST-NB and Jupyter Book 1 syntax in the project's Markdown files and notebooks, one rule at a time.
 
-Every change is reported, with its file and line. A construct that a rule recognizes but cannot convert is a **failure**: the upgrade lists every failure, with its file and line, changes no file, and exits with an error. You fix those constructs by hand and run the upgrade again. A second run over an upgraded project changes nothing.
+The log counts the changes each rule made, and the JSON report (`--report`) lists each change with its file and line. A construct that a rule recognizes but cannot convert is a **failure**: the upgrade lists every failure, with its file and line, changes no file, and exits with an error. You fix those constructs by hand and run the upgrade again. A second run over an upgraded project changes nothing. A few constructs are neither converted nor reported, see [](#myst-upgrade-limitations).
 
 [`myst init`](#myst-upgrade-init) runs the same upgrade when it finds a Jupyter Book 1 project.
 
@@ -36,7 +34,7 @@ The upgrade depends on what the project folder holds:
 - **A `myst.yml`:** only the syntax of the documents is upgraded, as with `--syntax-only`.
 - **Neither:** only the syntax of the documents is upgraded.
 
-The documents are the project's `.md` and `.ipynb` files. In a git repository these are the files that git does not ignore, whether committed or not; outside a git repository, every file in the folder. Files in `_build/`, `node_modules/` and folders whose names start with a dot are left out. In a notebook, only the markdown cells are rewritten.
+The documents are the project's `.md` and `.ipynb` files. In a git repository they are all committed files, wherever they are, and the files not yet committed that git does not ignore, apart from those in `_build/`, `node_modules/` or a folder whose name starts with a dot: a committed file in one of those folders is upgraded too. Outside a git repository, they are the files in the folder, apart from those in `_build/`, `node_modules/` and folders whose names start with a dot. In a notebook, only the markdown cells are rewritten.
 
 ### Options
 
@@ -56,7 +54,7 @@ The documents are the project's `.md` and `.ipynb` files. In a git repository th
 
 ### What the upgrade reports
 
-The upgrade logs the number of changes each rule made, a summary, and these entries, each as `file:line: [rule] message` (with `cell N` for a notebook):
+The upgrade logs the number of changes each rule made, a summary, and these entries, each as `file:line: [rule] message` (`file:cell N:line: [rule] message` for a notebook):
 
 failure
 : A construct that a rule recognizes but cannot convert. Any failure means that no file is changed, and the command exits with an error.
@@ -84,7 +82,7 @@ Line numbers refer to the document as it was before the upgrade. The JSON report
 
 ## The rules
 
-The rules run in the order below, each on the document as the rules before it left it. They rewrite prose and directive options only: nothing inside code, inline code or comments is changed, and mystmd's own parser decides which lines are code.
+The rules run in the order below, each on the document as the rules before it left it. The rules that rewrite roles and links never touch code, inline code or comments, and mystmd's own parser decides which lines are code. Some rules do change code on purpose: `notebook-header` and `raw-html` replace whole `{raw}` blocks, the code-cell rules edit a cell's options, and `glue-figure` also edits the code of the cell it labels.
 
 ```{list-table} The upgrade rules, in the order they run
 :header-rows: 1
@@ -215,10 +213,13 @@ The full upgrade writes a `myst.yml` with `site.template: book-theme` and `site.
 
 `myst init`, run in a folder with a `_config.yml` and no `myst.yml`, asks whether to upgrade the Jupyter Book. When you agree, it runs the full upgrade described on this page, with every rule, and logs what it changes. If any rule fails, `myst init` lists the failures and stops with an error, and writes nothing, not even a `.gitignore`. It always keeps the `.<name>.bak` copies, and has no dry run or report: use `myst upgrade` for those.
 
-If the configuration cannot be read (for example, `_toc.yml` is missing), `myst init` reports the error, ignores the Jupyter Book configuration, and writes a new `myst.yml` instead.
+If the configuration cannot be read (for example, `_toc.yml` is missing), `myst init` reports the error and ignores the Jupyter Book: it upgrades no document, leaves `_config.yml` in place, and writes a `.gitignore` and a new, default `myst.yml`.
+
+(myst-upgrade-limitations)=
 
 ## Limitations
 
+- An admonition with a capitalized name (`{Note}`) or a Sphinx-style `{glossary}` inside an `{exercise}`, a `{solution}` or a proof directive (`{prf:theorem}`) is neither converted nor reported. Check those by hand.
 - A notebook's code cells are not rewritten, so their `mystnb` metadata fails, and so does a `{glue:figure}` in a notebook.
 - `mystnb` figure widths and image alt text fail, since a code cell has no option for them yet.
 - An iframe always gets `:width: 100%`.

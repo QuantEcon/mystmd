@@ -514,7 +514,7 @@ project:
       scope: section
 ```
 
-`scope` takes `chapter`, `section`, `subsection`, `subsubsection`, or `heading_1` to `heading_6`. It can be set for a kind (`figure`, `proof:theorem`), for `proof` to cover every proof kind, or for `all` to cover every kind; the most specific setting wins. A theorem before the first section of chapter 1 is numbered 1.0.1, and a heading that is [not numbered](#heading-attributes) does not start a new section.
+`scope` takes `chapter`, `section`, `subsection`, `subsubsection`, or `heading_1` to `heading_6`. It can be set for a kind (`figure`, `proof:theorem`), or for `proof` to cover every proof kind; the setting for a kind wins. Setting `scope` also turns on numbering for the entry it is set on, so do not set it on `all`, which would number every heading and page title as well. A theorem before the first section of chapter 1 is numbered 1.0.1, and a heading that is [not numbered](#heading-attributes) does not start a new section.
 
 (shared-counters)=
 
