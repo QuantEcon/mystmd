@@ -19,10 +19,10 @@ export type UpgradeContext = {
    */
   intersphinx?: string[];
   /**
-   * The pages with a `{glue:figure}` that would label its cell `glue-<key>`,
-   * by that label, lower-cased
+   * The label each page's glued figures would give their cells when they have
+   * none, by page and by key: `glue-<key>`, or `glue-<page>-<key>`
    */
-  glueLabels?: Record<string, string[]>;
+  glueLabels?: Record<string, Record<string, string>>;
 };
 
 type Location = {

@@ -2677,12 +2677,12 @@ cases:
       - line: 6
         rule: glue-figure
         message: the label glue-taken is already taken
-  - title: A glued figure's label names the page when a page before it makes the same label
+  - title: A glued figure takes the label planned for its page, or glue-<key> without a plan
     context:
       glueLabels:
-        glue-a: [page.md, another.md]
-        glue-b: [page.md, zebra.md]
-        glue-c: [page.md]
+        another.md: { a: glue-a }
+        page.md: { a: glue-page-a, B: glue-B }
+        zebra.md: { b: glue-zebra-b }
     source: |
       ```{code-cell} ipython3
       fig = plt.figure()
@@ -2731,12 +2731,12 @@ cases:
 
       ```{figure} #glue-c
       ```
-  - title: A glued figure fails when the label that names its page is another page's glue label
+  - title: A glued figure fails when another page would make the same label, naming both pages
     context:
       path: lectures/page.md
       glueLabels:
-        glue-a: [another.md, lectures/page.md]
-        glue-lectures-page-a: [another.md]
+        another.md: { a: glue-a, lectures-page-a: glue-lectures-page-a }
+        lectures/page.md: { a: glue-lectures-page-a }
     source: |
       ```{code-cell} ipython3
       fig = plt.figure()
@@ -2748,7 +2748,7 @@ cases:
     failures:
       - line: 6
         rule: glue-figure
-        message: the label glue-lectures-page-a is already taken
+        message: lectures/page.md and another.md would each label a cell glue-lectures-page-a
   - title: A glued figure fails unless its cell makes the figure, and does not close it
     source: |
       ```{code-cell} ipython3

@@ -13,9 +13,9 @@ import type { RuleAPI, UpgradeContext, UpgradeReport, UpgradeRule } from './rule
 import { createUpgradeReport } from './rule.js';
 import {
   UPGRADE_RULES,
-  collectGlueLabels,
   collectLabels,
   mystnbCodeCellFailure,
+  planGlueLabels,
   unreadDirective,
 } from './rules/index.js';
 
@@ -172,15 +172,14 @@ export async function planProjectSyntaxUpgrade(
   });
   const sortedLabels = [...labels].sort();
 
-  // The pages whose glued figures would make each label, so that one label
-  // is not made on two pages; a notebook's glued figures fail, making none
-  const glueLabels: Record<string, string[]> = {};
-  documents.forEach((doc) => {
-    if (doc.kind !== 'markdown') return;
-    new Set(collectGlueLabels(doc.data.split(SPLIT_PATTERN))).forEach((label) => {
-      glueLabels[label] = [...(glueLabels[label] ?? []), doc.path];
-    });
-  });
+  // The label each glued figure would give its cell, worked out for the whole
+  // project, so that one label is not made on two pages; a notebook's glued
+  // figures fail, making none
+  const glueLabels = planGlueLabels(
+    documents.flatMap((doc) =>
+      doc.kind === 'markdown' ? [{ path: doc.path, lines: doc.data.split(SPLIT_PATTERN) }] : [],
+    ),
+  );
 
   const pending: SyntaxUpgradePlan['pending'] = [];
   for (const doc of documents) {

@@ -23,27 +23,53 @@ function glueLabel(key: string) {
 }
 
 /**
- * The labels a page's glued figures would give their cells, lower-cased as
- * mystmd matches labels; the upgrade collects them from every page, so that
- * each label is made once in the project
+ * The label each glued figure of the project would give its cell when the
+ * cell has none, by page and by key: `glue-<key>`, or `glue-<page>-<key>`
+ * when a page before it, in sorted order, makes the same `glue-<key>`
+ * (compared lower-cased, as mystmd matches labels); so a second run, or a
+ * run after a failed one, makes the same labels
+ *
+ * Worked out once for the project, so that the rule can tell when two pages
+ * would still make one label, as `a-b.md` and `a/b.md` would.
  */
-export function collectGlueLabels(lines: string[]): string[] {
-  return scanDocument(lines)
-    .blocks.filter((block) => block.name === 'glue:figure')
-    .map((block) => glueLabel(block.argument.trim()).toLowerCase());
+export function planGlueLabels(
+  pages: { path: string; lines: string[] }[],
+): Record<string, Record<string, string>> {
+  const planned: Record<string, Record<string, string>> = {};
+  // The first page, in sorted order, that makes each `glue-<key>`
+  const first = new Map<string, string>();
+  [...pages]
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    .filter(({ lines }) => lines.some((line) => line.includes('glue:figure')))
+    .forEach(({ path, lines }) => {
+      scanDocument(lines)
+        .blocks.filter((block) => block.name === 'glue:figure')
+        .forEach((block) => {
+          const key = block.argument.trim();
+          const label = glueLabel(key);
+          if (!first.has(label.toLowerCase())) first.set(label.toLowerCase(), path);
+          planned[path] = planned[path] ?? {};
+          planned[path][key] =
+            first.get(label.toLowerCase()) === path
+              ? label
+              : `glue-${labelPart(path.replace(/\.[^./]*$/, ''))}-${labelPart(key)}`;
+        });
+    });
+  return planned;
 }
 
 /**
- * The label for the cell of a glued figure that has none: `glue-<key>`, or
- * `glue-<page>-<key>` when another page that comes before it, in sorted
- * order, makes the same label; so a second run, or a run after a failed one,
- * makes the same labels
+ * The other pages whose glued figures would make `label` too, in sorted order
  */
-function newLabel(key: string, context: UpgradeContext): string {
-  const label = glueLabel(key);
-  const [first] = [...(context.glueLabels?.[label.toLowerCase()] ?? [])].sort();
-  if (!context.path || first === undefined || first === context.path) return label;
-  return `glue-${labelPart(context.path.replace(/\.[^./]*$/, ''))}-${labelPart(key)}`;
+function pagesAlsoMaking(label: string, context: UpgradeContext): string[] {
+  return Object.entries(context.glueLabels ?? {})
+    .filter(
+      ([page, labels]) =>
+        page !== context.path &&
+        Object.values(labels).some((other) => other.toLowerCase() === label.toLowerCase()),
+    )
+    .map(([page]) => page)
+    .sort();
 }
 
 /**
@@ -370,7 +396,8 @@ function misreadOptions(
  *
  * The cell that produced the figure gets a label (its own, or `glue-<key>`,
  * or `glue-<page>-<key>` when a page before it in sorted order makes
- * `glue-<key>` too, so that the label is unique in the project),
+ * `glue-<key>` too, so that the label is unique in the project; pages that
+ * would still make one label each fail),
  * `{glue:figure} key` becomes `{figure} #<label>` with its caption and
  * options, and the `glue(...)` call is removed; so is
  * `from myst_nb import glue` once no other code line of the page names glue,
@@ -504,14 +531,22 @@ export const glueFigure: UpgradeRule = {
         }
       }
       const existing = cellLabel(lines, cell);
-      const label = existing ?? newLabel(key, api.context);
-      // A label that names the page is also taken when another page's glued
-      // figure makes it as its own glue-<key>
-      const taken =
-        labels.has(label.toLowerCase()) ||
-        (label !== glueLabel(key) && !!api.context.glueLabels?.[label.toLowerCase()]);
-      if (!existing && taken) {
+      const planned = api.context.path
+        ? api.context.glueLabels?.[api.context.path]?.[key]
+        : undefined;
+      const label = existing ?? planned ?? glueLabel(key);
+      if (!existing && labels.has(label.toLowerCase())) {
         api.fail(block.open, `{glue:figure} ${key}: the label ${label} is already taken`);
+        return;
+      }
+      // Each page that would make the label fails, naming the others
+      const alsoMaking = existing ? [] : pagesAlsoMaking(label, api.context);
+      if (alsoMaking.length) {
+        const pages = [api.context.path, ...alsoMaking];
+        api.fail(
+          block.open,
+          `{glue:figure} ${key}: ${pages.slice(0, -1).join(', ')} and ${pages[pages.length - 1]} would each label a cell ${label}; rewrite it by hand`,
+        );
         return;
       }
       // The edits to the cell's options, made only once its options, parsed

@@ -17,7 +17,7 @@ import { rawHtml } from './rawHtml.js';
 import { youtube } from './youtube.js';
 
 export { unreadDirective } from './unreadDirective.js';
-export { collectGlueLabels } from './glueFigure.js';
+export { planGlueLabels } from './glueFigure.js';
 export { mystnbCodeCellFailure } from './mystnbFigure.js';
 
 /**

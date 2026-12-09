@@ -4,7 +4,7 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { createUpgradeReport, upgradeContent } from './syntax.js';
 import type { UpgradeContext } from './syntax.js';
-import { collectLabels } from './rules/index.js';
+import { collectLabels, planGlueLabels } from './rules/index.js';
 
 type TestFile = {
   cases: TestCase[];
@@ -207,5 +207,24 @@ describe('collectLabels', () => {
       '   ```',
     ];
     expect(collectLabels(source)).toEqual(['quoted-math', 'listed-figure']);
+  });
+});
+
+describe('planGlueLabels', () => {
+  test('names the page in a label that a page before it, in sorted order, makes', () => {
+    const glued = (...keys: string[]) =>
+      keys.flatMap((key) => [`\`\`\`{glue:figure} ${key}`, '```', '']);
+    expect(
+      planGlueLabels([
+        { path: 'page.md', lines: glued('a', 'B') },
+        { path: 'zebra.md', lines: glued('b') },
+        { path: 'another.md', lines: glued('a') },
+        { path: 'other.md', lines: ['No glued figure.'] },
+      ]),
+    ).toEqual({
+      'another.md': { a: 'glue-a' },
+      'page.md': { a: 'glue-page-a', B: 'glue-B' },
+      'zebra.md': { b: 'glue-zebra-b' },
+    });
   });
 });

@@ -184,6 +184,41 @@ describe('myst upgrade', () => {
     expect(listFiles(dir)).toEqual(upgraded);
   });
 
+  it('fails where two pages would still make one glue label, naming both pages', async () => {
+    const glued = (...keys: string[]) =>
+      keys
+        .map(
+          (key) =>
+            `\`\`\`{code-cell} ipython3\nfig = plt.figure()\nglue("${key}", fig)\n\`\`\`\n\n\`\`\`{glue:figure} ${key}\n\`\`\`\n`,
+        )
+        .join('\n');
+    fs.mkdirSync('a');
+    // 0.md keeps glue-x and glue-bar-x; the others name their page
+    inProject({
+      '0.md': glued('x', 'bar-x'),
+      'a-b.md': glued('x'),
+      'a/b.md': glued('x'),
+      'foo-bar.md': glued('x'),
+      'foo.md': glued('bar-x'),
+    });
+    const { report } = await planProjectSyntaxUpgrade(new Session());
+    expect(report.failures.map(({ file, rule, message }) => ({ file, rule, message }))).toEqual(
+      [
+        ['a-b.md', 'a-b.md and a/b.md would each label a cell glue-a-b-x'],
+        ['a/b.md', 'a/b.md and a-b.md would each label a cell glue-a-b-x'],
+        ['foo-bar.md', 'foo-bar.md and foo.md would each label a cell glue-foo-bar-x'],
+        ['foo.md', 'foo.md and foo-bar.md would each label a cell glue-foo-bar-x'],
+      ].map(([file, message]) => ({
+        file,
+        rule: 'glue-figure',
+        message: expect.stringContaining(message),
+      })),
+    );
+    expect(report.changes.filter(({ file }) => file === '0.md').map(({ after }) => after)).toEqual(
+      expect.arrayContaining(['```{figure} #glue-x', '```{figure} #glue-bar-x']),
+    );
+  });
+
   it('fails on the mystnb metadata of a notebook code cell, naming the file and the cell', async () => {
     const cell = (metadata: Record<string, unknown>) => ({
       cell_type: 'code',
