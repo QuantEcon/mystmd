@@ -240,6 +240,34 @@ cases:
       -->
 
       Text <!-- {doc}`missing` --> then [](./page.md).
+  - title: An HTML comment written <!--> or <!---> ends where it starts, and hides nothing after it
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      <!-->
+      See {doc}`page`.
+
+      <!-- -->
+
+      <!--->
+      Then {cite}`a`.
+
+      <!-- -->
+
+      Inline <!--> {cite}`b` <!-- --> and <!---> {cite}`c` <!-- -->.
+    result: |
+      <!-->
+      See [](./page.md).
+
+      <!-- -->
+
+      <!--->
+      Then {cite:p}`a`.
+
+      <!-- -->
+
+      Inline <!--> {cite:p}`b` <!-- --> and <!---> {cite:p}`c` <!-- -->.
   # notebook-header
   - title: Notebook logo header in a raw html block is deleted with the blank line below it
     source: |

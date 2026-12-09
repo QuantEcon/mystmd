@@ -132,15 +132,11 @@ function scanRange(
     }
     // An HTML comment that opens a line is an HTML block: it runs to the end
     // of the line holding its `-->`, or to the end of its container, and no
-    // fence inside it opens a block
-    const comment = HTML_COMMENT_OPEN.exec(lines[i]);
-    if (comment) {
+    // fence inside it opens a block. The opening line counts, as markdown-it
+    // counts it, so `<!-->` and `<!--->` end where they start
+    if (HTML_COMMENT_OPEN.test(lines[i])) {
       let end = i;
-      let searchFrom = comment[0].length;
-      while (end < to - 1 && !lines[end].includes('-->', searchFrom)) {
-        end += 1;
-        searchFrom = 0;
-      }
+      while (end < to - 1 && !lines[end].includes('-->')) end += 1;
       for (let k = i; k <= end; k++) doc.code[k] = true;
       i = end + 1;
       continue;
@@ -232,10 +228,12 @@ export function scanDocument(lines: string[]): ScannedDocument {
 /**
  * The end of an inline HTML comment that starts at `i`, one past its `-->`,
  * or `-1` when no closed comment starts there
+ *
+ * `<!-->` and `<!--->` end where they start: they hide nothing after them.
  */
 function htmlCommentEnd(text: string, i: number): number {
   if (!text.startsWith('<!--', i)) return -1;
-  const close = text.indexOf('-->', i + 4);
+  const close = text.indexOf('-->', i + 2);
   return close < 0 ? -1 : close + 3;
 }
 
