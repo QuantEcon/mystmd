@@ -15,14 +15,14 @@ Two tracked YAML files in `quantecon/` record orthogonal facts. Keep them in syn
 
 ### Maintaining `VERSION.yml`
 
-Every time a feature PR lands on `main`, append a row to `merged_features` with its squash `merge_sha`. The `tag` field stays null until a `qe-v<N>` tag is cut over that feature.
+A feature's squash SHA exists only once its PR is merged, so its row goes in a follow-up metadata PR: append a row to `merged_features` with its squash `merge_sha` and `tag: null`, and add the commit to `UPSTREAM-PRS.yml` in the same PR. One metadata PR can record several features, and it can be the PR that cuts the next tag (#166 recorded #154, #155 and #164 and cut qe-v16). The `tag` field stays null until a `qe-v<N>` tag is cut over that feature.
 
 `upstream_base` is the latest upstream mystmd release that `main` contains, and `upstream_commit` is the exact `upstream/main` commit that `main` was last synced to. The fork syncs to upstream's `main`, not to its releases, so `upstream_commit` is usually ahead of `upstream_base`. For example, qe-v10 and qe-v11 are both on 1.10.1, but they contain different upstream code, and only `upstream_commit` shows the difference. Both fields are refreshed when a tag is cut, not in sync PRs, which merge as-is.
 
 Tags can be cut per-PR (one tag per feature, easy traceability) or batched at a checkpoint (one tag covering several merged features ready to deploy to book-dp1 / book-dp2 for testing) — pick whichever fits the cadence. To cut a tag, do the metadata update *first* so the tagged commit's tree is self-consistent:
 
-1. Open a doc PR updating `VERSION.yml`: bump `qe_version` to `qe-v<N+1>`, refresh `upstream_base` / `upstream_commit`, and set `tag: qe-v<N+1>` on each previously-untagged entry in `merged_features` that is included in this tag. For the upstream fields, after `git fetch upstream --tags`, run `git describe --tags --match 'mystmd@*' "$(git merge-base origin/main upstream/main)"`. Output like `mystmd@1.10.1-43-gd09d3e59` means 43 upstream commits past 1.10.1, so `upstream_base: 1.10.1` and `upstream_commit: d09d3e59`.
-2. Squash-merge the doc PR.
+1. Open a metadata PR updating `VERSION.yml` (and `UPSTREAM-PRS.yml`, for any feature not yet recorded there): bump `qe_version` to `qe-v<N+1>`, refresh `upstream_base` / `upstream_commit`, and set `tag: qe-v<N+1>` on each previously-untagged entry in `merged_features` that is included in this tag. For the upstream fields, after `git fetch upstream --tags`, run `git describe --tags --match 'mystmd@*' "$(git merge-base origin/main upstream/main)"`. Output like `mystmd@1.10.1-43-gd09d3e59` means 43 upstream commits past 1.10.1, so `upstream_base: 1.10.1` and `upstream_commit: d09d3e59`.
+2. Squash-merge the metadata PR.
 3. Tag the resulting `main` commit: `git tag qe-v<N+1> <sha> -m "qe-v<N+1>: <summary>"` then `git push origin qe-v<N+1>`.
 4. Before moving any book's pin to the new tag, run the release test in [QuantEcon/test-quantecon-mystmd](https://github.com/QuantEcon/test-quantecon-mystmd) (private): `gh workflow run release-test.yml --repo QuantEcon/test-quantecon-mystmd -f candidate=qe-v<N+1>`. It builds each consumer book with the tag it deploys today and with the new tag, then reports whether anything readers see would change: build warnings, content, rendered pages, numbering and cross-references. The report is on the run's summary page.
 5. Once the report shows no unexpected change, move each book's pin to the new tag with a pull request in that book's repository.
@@ -33,7 +33,7 @@ Doing steps 1–3 in this order means anyone who `cat`s `VERSION.yml` at tag `qe
 
 This file holds **only implemented work**: squash commits on `main` that we plan to upstream. Anything not yet implemented, whether a planned feature or a diagnosed defect, is a fork issue until its commit lands, and an issue about a defect in upstream's own code carries the [`upstream`](https://github.com/QuantEcon/mystmd/labels/upstream) label. Fork-only changes, such as `cli-show-qe-version`, get a `VERSION.yml` row but no entry here. A fix goes upstream only after it lands on `main` and has an entry here.
 
-Update this whenever a feature **or an upstream bug fix** lands on `main`, or its upstream plan changes:
+Update this in the metadata PR that follows a feature **or an upstream bug fix** landing on `main` (see above), or whenever a candidate's upstream plan changes:
 
 - New feature with no obvious bundle → add as a standalone candidate (`status: pending`, `commits: [<sha>]`).
 - Feature extends an existing candidate → append its sha to that candidate's `commits` list (e.g. a follow-up Copilot-fix PR that lands on `main` after the original feature).
@@ -108,7 +108,9 @@ git push -u origin feature/<name>
 
 Open a PR on GitHub: **base: `QuantEcon/mystmd:main`**, **compare: `QuantEcon/mystmd:feature/<name>`**.
 
-Review locally, address feedback, then **squash-merge** through the GitHub UI. Delete the branch after merging — the squash commit on `main` is the canonical artifact, and the branch is no longer needed. (GitHub offers a "Delete branch" button right after the merge.)
+Review locally, address feedback, then **squash-merge** through the GitHub UI. Delete the branch after merging — the squash commit on `main` is the canonical artifact, and the branch is no longer needed. (GitHub offers a "Delete branch" button right after the merge.) Then record the squash commit in the trackers, as described under [Maintaining `VERSION.yml`](#maintaining-versionyml).
+
+Document what a feature changes for authors in `docs/`, in the same PR, so that the docs describe `main`. The docs go upstream with the feature, so write general examples (`example.org`, generic names) in the style of the surrounding page. A `{myst}` demo is rendered in the reader's browser by the theme's own copy of the parser, which is upstream's, so it shows a fork feature as upstream would render it: show fork syntax in a code block instead, followed by the content itself where the build can render it.
 
 ### Sync `main` with upstream
 
