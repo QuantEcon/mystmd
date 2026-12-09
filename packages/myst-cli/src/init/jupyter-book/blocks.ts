@@ -30,7 +30,8 @@ import { createTokenizer, tokensToMyst } from 'myst-parser';
 import type { GenericNode } from 'myst-common';
 import { selectAll } from 'unist-util-select';
 
-const FENCE_OPEN = /^(\s*)(`{3,}|:{3,}|~{3,})\s*(?:\{([^}\s]+)\})?\s*(.*?)\s*$/;
+// mystmd trims the name in the braces: `{ note }` is a `{note}`
+const FENCE_OPEN = /^(\s*)(`{3,}|:{3,}|~{3,})\s*(?:\{\s*([^}\s]+)\s*\})?\s*(.*?)\s*$/;
 
 const closingFence = (marker: string) => new RegExp(`^\\s*\\${marker[0]}{${marker.length},}\\s*$`);
 
@@ -140,13 +141,16 @@ function parseBlocks(lines: string[]): { code: LineRange[]; directives: ParsedDi
   const holdsCode = (node: GenericNode) => {
     const { start, end } = range(node);
     const text: string[] = (node.value ?? '').split('\n');
-    // Whether the text is found from line `start + offset`, indented when it must be
+    // Whether the text is found from line `start + offset`, indented when it
+    // must be. Leading whitespace is left out of the comparison, since the
+    // parser turns a tab that indentation partly takes into spaces
     const at = (offset: number, indented: boolean) =>
       text.every((line, j) => {
         const source = lines[start + offset + j];
-        if (start + offset + j > end || !source?.endsWith(line)) return false;
-        if (!indented || !line.trim()) return true;
-        return indentWidth(source.slice(0, source.length - line.length)) >= 4;
+        const rest = line.trimStart();
+        if (start + offset + j > end || !source?.endsWith(rest)) return false;
+        if (!indented || !rest) return true;
+        return indentWidth(source.slice(0, source.length - rest.length)) >= 4;
       });
     const fenced =
       /(`{3,}|~{3,}|:{3,})/.test(lines[start]) &&
@@ -157,7 +161,7 @@ function parseBlocks(lines: string[]): { code: LineRange[]; directives: ParsedDi
   return {
     code: nodes('code').filter(holdsCode).map(range),
     directives: nodes('mystDirective')
-      .filter((node) => lines[range(node).start].includes(`{${node.name}}`))
+      .filter((node) => namesDirective(lines[range(node).start], node.name))
       .map((node) => ({
         ...range(node),
         name: node.name as string,
@@ -173,6 +177,14 @@ function indentWidth(prefix: string): number {
   let width = 0;
   for (const c of prefix) width = c === '\t' ? width + 4 - (width % 4) : width + 1;
   return width;
+}
+
+/**
+ * Whether a line names a directive in braces, as mystmd reads a name (`{note}`, `{ note }`)
+ */
+export function namesDirective(line: string, name: string): boolean {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\{\\s*${escaped}\\s*\\}`).test(line);
 }
 
 /**
@@ -242,6 +254,12 @@ function scanRange(
       doc.fence[i] = true;
       if (listing) {
         for (let k = i + 1; k <= parsedEnd; k++) doc.code[k] = true;
+      }
+      // The close the scanner found, when it closes no directive of the
+      // parser's (in an HTML block, say), opens nothing either
+      if (closed && ![...ends.values()].includes(end)) {
+        doc.fence[end] = true;
+        skip[end] = true;
       }
       i = listing ? parsedEnd + 1 : i + 1;
       continue;
