@@ -114,6 +114,16 @@ describe('myst upgrade', () => {
     expect(fs.readFileSync('intro.md', 'utf-8')).toBe('# Intro\n\nSee {any}`numpy.array`.\n');
   });
 
+  it('does not count a label in an {only} latex block as a target, as the block is deleted', async () => {
+    inProject({
+      'intro.md': '# Intro\n\nSee [the note](pdf-note).\n',
+      'notes.md': '# Notes\n\n```{only} latex\n(pdf-note)=\nA note for the PDF.\n```\n',
+    });
+    await expect(upgrade(new Session(), { syntaxOnly: true, backup: false })).rejects.toThrow(
+      'intro.md:3: [label-links] link to "pdf-note" is neither a target in the project nor a file',
+    );
+  });
+
   it('finds a page not yet added to git, and leaves out the files git ignores', async () => {
     inProject({ 'intro.md': 'See {doc}`new`.\n', '.gitignore': '_build/\n' });
     execSync('git init -q && git add -A', { cwd: dir });

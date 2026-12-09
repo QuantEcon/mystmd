@@ -1,5 +1,5 @@
 import type { Block } from '../blocks.js';
-import { blockBody, blockEnd } from '../blocks.js';
+import { blockBody, blockEnd, scanDocument } from '../blocks.js';
 import type { UpgradeRule } from '../rule.js';
 import { excerpt } from '../rule.js';
 
@@ -15,6 +15,20 @@ function hasAncestor(block: Block, ancestor: Block | string) {
     if (typeof ancestor === 'string' ? parent.name === ancestor : parent === ancestor) return true;
   }
   return false;
+}
+
+/**
+ * The lines of a document with every `{only} latex` block blanked, as the
+ * `only` rule deletes them, so that the labels they define are not counted
+ */
+export function withoutLatexOnly(lines: string[]): string[] {
+  const result = [...lines];
+  scanDocument(lines)
+    .blocks.filter((block) => block.name === 'only' && block.argument.trim() === 'latex')
+    .forEach((block) => {
+      result.fill('', block.open, blockEnd(block));
+    });
+  return result;
 }
 
 /**
