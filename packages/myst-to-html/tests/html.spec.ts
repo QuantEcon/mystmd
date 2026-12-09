@@ -43,6 +43,25 @@ describe('mystToHtml', () => {
     );
     expect(html).toBe('<ol start="4" type="A" class="delimiter-paren">\n<li>\nfour\n</li>\n</ol>');
   });
+  it('Renders a fancy ordered task list with one class attribute', () => {
+    const html = mystToHtml(
+      u('root', [
+        u('list', { ordered: true, style: 'lower-alpha', delimiter: 'parens' }, [
+          u('listItem', { checked: false }, [u('text', 'task')]),
+        ]),
+      ]),
+    );
+    expect(html).toBe(
+      '<ol class="contains-task-list delimiter-parens" type="a">\n<li class="task-list-item"><input type="checkbox" disabled>\ntask\n</li>\n</ol>',
+    );
+  });
+  it('Leaves the list node unchanged when rendering a fancy list', () => {
+    const list = u('list', { ordered: true, style: 'lower-roman', delimiter: 'parens' }, [
+      u('listItem', [u('text', 'one')]),
+    ]);
+    mystToHtml(u('root', [list]));
+    expect((list as any).data).toBeUndefined();
+  });
   it('Renders plain ordered lists without list attributes', () => {
     const html = mystToHtml(
       u('root', [u('list', { ordered: true, start: 1 }, [u('listItem', [u('text', 'plain')])])]),
