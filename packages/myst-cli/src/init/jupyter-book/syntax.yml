@@ -550,6 +550,81 @@ cases:
          ```{code-cell} ipython3
          u(2.0)
          ```
+  - title: A directive opened on the line of a list item fails, and its closing fence hides nothing
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      1. ```{code-cell} ipython3
+         :hide-output: true
+         x = "{cite}`key`"
+         ```
+
+      See {doc}`missing` and {cite}`a`.
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    result: |
+      1. ```{code-cell} ipython3
+         :hide-output: true
+         x = "{cite}`key`"
+         ```
+
+      See {doc}`missing` and {cite:p}`a`.
+
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    failures:
+      - line: 1
+        rule: unread-directive
+        message: list item
+      - line: 9
+        rule: hide-output-false
+      - line: 6
+        rule: doc-links
+        message: missing
+  - title: A directive in a blockquote, or left open, fails, and what it holds is left alone
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      > ```{note}
+      > See {doc}`missing`.
+      > ```
+
+      Then {cite}`a`.
+
+      :::{note}
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    result: |
+      > ```{note}
+      > See {doc}`missing`.
+      > ```
+
+      Then {cite:p}`a`.
+
+      :::{note}
+      ```{code-cell} ipython3
+      :hide-output: true
+      ```
+    failures:
+      - line: 1
+        rule: unread-directive
+        message: blockquote
+      - line: 7
+        rule: unread-directive
+        message: closing fence
+  - title: A directive written inside a code cell is code, and does not fail
+    source: |
+      ```{code-cell} ipython3
+      s = """
+      > ```{note}
+      """
+      ```
   # cite-parenthetical
   - title: Plain {cite} becomes {cite:p}, in prose, directive bodies and footnotes
     source: |
