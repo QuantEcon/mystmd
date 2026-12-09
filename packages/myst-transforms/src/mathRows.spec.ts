@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { u } from 'unist-builder';
 import { VFile } from 'vfile';
-import { scanMathRows, buildRowTex } from './mathRows';
+import { scanMathRows, buildRowTex, tagReferenceText } from './mathRows';
 import { mathLabelTransform, mathTransform, renderRowNumberedMathTransform } from './math';
 import { ReferenceState, enumerateTargetsTransform } from './enumerate';
 
@@ -169,7 +169,8 @@ describe('per-row numbering end to end', () => {
     enumerateTargetsTransform(tree, { state });
     const node = (tree.children as any[])[0];
     expect(node.rows.rows[0].tag).toBe('\\text{A}');
-    expect(node.rows.rows[0].enumerator).toBe('\\text{A}');
+    // References show the tag as text (#84); the tag's TeX still draws the row
+    expect(node.rows.rows[0].enumerator).toBe('A');
     expect(node.rows.rows[1].enumerator).toBe('1');
   });
 
@@ -222,5 +223,120 @@ describe('per-row numbering end to end', () => {
     expect(node.html).toContain('1.2'); // the \nonumber row was skipped, not the number
     expect(node.html).not.toContain('1.3');
     expect(visualHtml(node.html)).not.toContain('class="eqn-num"');
+  });
+});
+
+describe('tagReferenceText (#84)', () => {
+  test.each([
+    ['A1', 'A1'],
+    ['\\text{A}', 'A'],
+    ['\\text{(capital Euler)}', 'capital Euler'],
+    ['(budget)', 'budget'],
+    ['(\\text{B}.1)', 'B.1'],
+    ['\\mathrm{IAM}\\ \\text{loss}', 'IAM loss'],
+    ['\\textrm{N--S}', 'N\u2013S'],
+    ['a---b', 'a\u2014b'],
+    ['(a) and (b)', '(a) and (b)'],
+    ['\\mbox { x }', 'x'],
+    ['\\textbf{B}', 'B'],
+    ['R\\&D', 'R&D'],
+    ['a\\!b', 'ab'],
+    ['(x)\\ ', 'x'],
+  ])('%s gives "%s"', (tag, text) => {
+    expect(tagReferenceText(tag)).toBe(text);
+  });
+  test.each(['\\alpha', '\\text{$x$}', '\\text{}', '()', '\\frac{1}{2}'])(
+    '%s is left as written',
+    (tag) => {
+      expect(tagReferenceText(tag)).toBe(tag);
+    },
+  );
+});
+
+describe('labelled starred environments and tag references (#83, #84)', () => {
+  test('a labelled align* is unnumbered and does not advance the counter', () => {
+    const file = new VFile();
+    const tree = u('root', [
+      u('math', { value: 'z_0 = 0', identifier: 'eq-base0', label: 'eq-base0' }),
+      u('math', {
+        value: '\\begin{align*}\na &= b \\\\\nc &= d\n\\end{align*}',
+        identifier: 'eq-star-outer',
+        label: 'eq-star-outer',
+      }),
+      u('math', {
+        value: '\\begin{align*}\ne &= f\n\\end{align*}',
+        identifier: 'eq-star-one-row',
+        label: 'eq-star-one-row',
+      }),
+      u('math', { value: 'z_1 = 1', identifier: 'eq-base1', label: 'eq-base1' }),
+    ]) as any;
+    mathLabelTransform(tree, file);
+    const state = new ReferenceState('page.md', { vfile: file, frontmatter: {} as any });
+    enumerateTargetsTransform(tree, { state });
+    const [base0, starred, starredOneRow, base1] = tree.children as any[];
+    expect(base0.enumerator).toBe('1');
+    expect(starred.enumerated).toBe(false);
+    expect(starred.enumerator).toBeUndefined();
+    expect(starredOneRow.enumerated).toBe(false);
+    expect(starredOneRow.enumerator).toBeUndefined();
+    expect(base1.enumerator).toBe('2');
+    // The labels are still targets
+    expect(state.getTarget('eq-star-outer')).toBeDefined();
+  });
+  test('a labelled single-row starred environment with a tag is referred to by its tag', () => {
+    const file = new VFile();
+    const tree = u('root', [
+      u('math', {
+        value: '\\begin{align*}\ng &= h \\tag{X}\\label{eq-x}\n\\end{align*}',
+      }),
+      u('math', {
+        value: '\\begin{gather*}\nk = l \\tag*{(G)}\n\\end{gather*}',
+        identifier: 'eq-g',
+        label: 'eq-g',
+      }),
+      u('math', { value: '\\begin{align*}\nm &= n \\tag{Y}\n\\end{align*}' }),
+      u('math', { value: 'z = 1', identifier: 'eq-next', label: 'eq-next' }),
+    ]) as any;
+    mathLabelTransform(tree, file);
+    const state = new ReferenceState('page.md', { vfile: file, frontmatter: {} as any });
+    enumerateTargetsTransform(tree, { state });
+    expect(state.getTarget('eq-x')?.node.enumerator).toBe('X');
+    expect(state.getTarget('eq-g')?.node.enumerator).toBe('G');
+    // Unlabelled, a tagged starred row needs no reference text
+    expect((tree.children as any[])[2].enumerated).toBe(false);
+    expect(state.getTarget('eq-next')?.node.enumerator).toBe('1');
+  });
+  test('an explicit enumerated: true still numbers a starred environment', () => {
+    const file = new VFile();
+    const tree = u('root', [
+      u('math', {
+        value: '\\begin{align*}\na &= b \\\\\nc &= d\n\\end{align*}',
+        identifier: 'eq-star',
+        label: 'eq-star',
+        enumerated: true,
+      }),
+    ]) as any;
+    mathLabelTransform(tree, file);
+    const state = new ReferenceState('page.md', { vfile: file, frontmatter: {} as any });
+    enumerateTargetsTransform(tree, { state });
+    expect((tree.children as any[])[0].enumerator).toBe('1');
+  });
+  test('a reference to a tagged row reads as text, while the equation keeps its tag', () => {
+    const file = new VFile();
+    const tree = pageWithMath([
+      '\\begin{align}\nl_1 &:= F_1(x) \\tag*{\\text{(capital Euler)}}\\label{eq-tagged}\\\\\nl_2 &:= F_2(x) \\label{eq-plain}\n\\end{align}',
+      '\\begin{align}\nq &= r \\tag{\\text{(budget)}}\\label{eq-budget}\n\\end{align}',
+    ]);
+    mathLabelTransform(tree, file);
+    mathTransform(tree, file);
+    const state = new ReferenceState('page.md', { vfile: file, frontmatter: {} as any });
+    enumerateTargetsTransform(tree, { state });
+    renderRowNumberedMathTransform(tree, file);
+    const [rows] = tree.children as any[];
+    expect(state.getTarget('eq-tagged')?.node.enumerator).toBe('capital Euler');
+    expect(state.getTarget('eq-plain')?.node.enumerator).toBe('1');
+    expect(state.getTarget('eq-budget')?.node.enumerator).toBe('budget');
+    expect(rows.rows.rows[0].tag).toBe('\\text{(capital Euler)}');
+    expect(rows.html).toContain('capital Euler');
   });
 });
