@@ -891,6 +891,31 @@ cases:
          Shown on the web.
 
       2. Second item
+  - title: What fails inside an unwrapped {only} html is reported at its own line
+    context:
+      files: [page.md]
+    source: |
+      1. An item.
+         ```{only} html
+
+         See {doc}`missing`.
+        And {doc}`gone`.
+         ```
+      2. Another item.
+    result: |
+      1. An item.
+
+         See {doc}`missing`.
+         And {doc}`gone`.
+
+      2. Another item.
+    failures:
+      - line: 4
+        rule: doc-links
+        message: missing
+      - line: 5
+        rule: doc-links
+        message: gone
   # image-scale
   - title: A scale on a figure or an image becomes a width
     source: |

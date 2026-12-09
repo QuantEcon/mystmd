@@ -70,12 +70,19 @@ export const onlyDirective: UpgradeRule = {
           api.replace(start, end, blankBefore || blankAfter ? [] : ['']);
           return;
         }
-        // The body keeps blank lines around it, so it stays its own block
-        const replacement = [...body];
-        if (start > 0 && lines[start - 1].trim()) replacement.unshift('');
-        if (end < lines.length && lines[end].trim()) replacement.push('');
+        // The fences and the blank lines around the body go, and a body line
+        // that is reindented is replaced, each as an edit of its own, so that
+        // every body line keeps its source line in what later rules report.
+        // The body keeps blank lines around it, so it stays its own block.
+        let first = block.bodyStart;
+        while (!lines[first].trim()) first += 1;
+        const last = first + body.length - 1;
         api.change(block.open, before, excerpt(body));
-        api.replace(start, end, replacement);
+        api.replace(start, first, start > 0 && lines[start - 1].trim() ? [''] : []);
+        body.forEach((line, index) => {
+          if (line !== lines[first + index]) api.replace(first + index, first + index + 1, [line]);
+        });
+        api.replace(last + 1, end, end < lines.length && lines[end].trim() ? [''] : []);
       });
   },
 };
