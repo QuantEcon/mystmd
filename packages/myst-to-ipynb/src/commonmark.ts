@@ -86,9 +86,9 @@ function transformInlineMath(node: GenericNode): GenericNode {
  *         followed by caption paragraph if present
  */
 function transformFigure(node: GenericNode): GenericNode {
-  const imageNode: GenericNode | null = select('image', node);
-  const captionNode: GenericNode | null = select('caption', node);
-  const legendNode: GenericNode | null = select('legend', node);
+  const imageNode: GenericNode | undefined = select('image', node);
+  const captionNode: GenericNode | undefined = select('caption', node);
+  const legendNode: GenericNode | undefined = select('legend', node);
 
   const url = imageNode?.urlSource ?? imageNode?.url ?? '';
   const alt = imageNode?.alt ?? (captionNode ? toText(captionNode) : '');
@@ -116,8 +116,8 @@ function transformFigure(node: GenericNode): GenericNode {
  * The table node is already handled by myst-to-md's GFM table extension.
  */
 function transformTableContainer(node: GenericNode): GenericNode {
-  const captionNode: GenericNode | null = select('caption', node);
-  const tableNode: GenericNode | null = select('table', node);
+  const captionNode: GenericNode | undefined = select('caption', node);
+  const tableNode: GenericNode | undefined = select('table', node);
 
   const children: GenericNode[] = [];
 
