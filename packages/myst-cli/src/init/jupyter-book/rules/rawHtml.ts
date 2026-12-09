@@ -1,4 +1,5 @@
 import { mystParse } from 'myst-parser';
+import { htmlTransform } from 'myst-transforms';
 import { blockBody, blockEnd } from '../blocks.js';
 import type { UpgradeRule } from '../rule.js';
 import { excerpt } from '../rule.js';
@@ -8,11 +9,47 @@ import { isNotebookHeader } from './notebookHeader.js';
 // else: a body that merely starts with one may carry anything after it.
 const IFRAME = /^<iframe\b[^>]*>\s*<\/iframe>$/;
 const TABLE = /^<table[\s>][\s\S]*<\/table>$/;
-const SRC = /\bsrc\s*=\s*["']([^"']+)["']/;
+
+/**
+ * The attributes of an `<iframe>`, as the HTML parser that mystmd uses reads
+ * them: by property name (`data-src` is `dataSrc`, not `src`), with their
+ * character references decoded (`&amp;` is `&`)
+ */
+function iframeAttributes(html: string): Record<string, unknown> {
+  let attributes: Record<string, unknown> = {};
+  htmlTransform(
+    { type: 'root', children: [{ type: 'html', value: html }] },
+    {
+      htmlHandlers: {
+        iframe(_, node) {
+          attributes = node.properties;
+          return undefined;
+        },
+      },
+    },
+  );
+  return attributes;
+}
+
+/**
+ * The height of an `<iframe>` as a CSS length: from its style, which takes
+ * precedence, or from its `height` attribute, a number of pixels
+ */
+function iframeHeight(attributes: Record<string, unknown>): string | undefined {
+  const declared = String(attributes.style ?? '')
+    .split(';')
+    .map((declaration) => /^\s*height\s*:\s*(.*?)\s*$/i.exec(declaration)?.[1])
+    .filter((value) => value)
+    .pop();
+  if (declared) return declared;
+  const height = String(attributes.height ?? '').trim();
+  return /^\d+(?:\.\d+)?$/.test(height) ? `${height}px` : height || undefined;
+}
 
 /**
  * The `{raw} html` blocks other than the notebook header: an `<iframe>`
- * becomes the `{iframe}` directive, and a `<table>` becomes plain HTML in the
+ * becomes the `{iframe}` directive, with its src, height and title, and a
+ * `<table>` becomes plain HTML in the
  * Markdown, which mystmd turns into a table
  *
  * Any other `{raw}` block fails: a mystmd site shows no `raw` node (only the
@@ -33,15 +70,27 @@ export const rawHtml: UpgradeRule = {
         const end = blockEnd(block);
         const before = excerpt(lines.slice(block.open, end));
         if (format === 'html' && IFRAME.test(html)) {
-          const src = SRC.exec(html);
+          const attributes = iframeAttributes(html);
+          // A URL drops its tabs and line breaks, as a browser drops them
+          const src = String(attributes.src ?? '')
+            .replace(/[\t\n\r]/g, '')
+            .trim();
           if (!src) {
             api.fail(block.open, `{raw} html iframe with no src: rewrite it by hand`);
             return;
           }
-          // `:width: 100%` is the only sizing the markup sets that the directive also expresses
+          const height = iframeHeight(attributes);
+          const title = String(attributes.title ?? '')
+            .replace(/\s+/g, ' ')
+            .trim();
+          // The width is 100%, as mystmd gives an <iframe> written in the
+          // Markdown; the height and the title carry over to the directive's
+          // options. Other attributes, such as loading or a border, have none.
           const replacement = [
-            `${block.indent}${block.marker}{iframe} ${src[1]}`,
+            `${block.indent}${block.marker}{iframe} ${src}`,
             `${block.indent}:width: 100%`,
+            ...(height ? [`${block.indent}:height: ${height}`] : []),
+            ...(title ? [`${block.indent}:title: ${title}`] : []),
             `${block.indent}${block.marker}`,
           ];
           api.change(block.open, before, excerpt(replacement));

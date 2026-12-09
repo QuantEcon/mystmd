@@ -1114,7 +1114,40 @@ cases:
     result: |
       :::{iframe} https://ourworldindata.org/grapher/life-expectancy
       :width: 100%
+      :height: 600px
       :::
+  - title: An iframe's src is a whole attribute with its references decoded; its height and title carry over
+    source: |
+      :::{raw} html
+      <iframe data-src="https://example.org/lazy" src="https://ourworldindata.org/grapher/gdp?tab=chart&amp;country=AUS" height="400" title="GDP &mdash; &quot;OWID&quot;"></iframe>
+      :::
+
+      :::{raw} html
+      <iframe SRC='https://example.org/b?a=1&#38;b=2'
+        height="300" style="border: 0; height: 80vh" title="  Two
+        lines "></iframe>
+      :::
+    result: |
+      :::{iframe} https://ourworldindata.org/grapher/gdp?tab=chart&country=AUS
+      :width: 100%
+      :height: 400px
+      :title: GDP — "OWID"
+      :::
+
+      :::{iframe} https://example.org/b?a=1&b=2
+      :width: 100%
+      :height: 80vh
+      :title: Two lines
+      :::
+  - title: An iframe with a data-src and no src fails
+    source: |
+      :::{raw} html
+      <iframe data-src="https://example.org/lazy"></iframe>
+      :::
+    failures:
+      - line: 1
+        rule: raw-html
+        message: iframe with no src
   - title: A table in a raw html block becomes HTML in the Markdown, with blank lines around it
     source: |
       Before the table.
