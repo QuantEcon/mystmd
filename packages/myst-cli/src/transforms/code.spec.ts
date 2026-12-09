@@ -376,7 +376,10 @@ describe('loadCodeCellSources', () => {
       path.join(root, 'lectures', '_static', 'model.py'),
       'def f(x):\n    return x\n\n',
     );
-    fs.writeFileSync(path.join(root, 'lectures', '_static', 'crlf.py'), '\uFEFFa = 1\r\nb = 2\r\n');
+    fs.writeFileSync(
+      path.join(root, 'lectures', '_static', 'crlf.py'),
+      '\uFEFFa = 1\r\nb = 2\rc = 3\r\n',
+    );
     fs.writeFileSync(path.join(root, 'shared.py'), 'SHARED = 1\n');
     const session = new Session();
     (session as any).sourcePath = () => root;
@@ -413,7 +416,7 @@ describe('loadCodeCellSources', () => {
     const { session, page } = setup();
     const mdast = tree({ value: '', load: '_static/crlf.py' });
     loadCodeCellSources(session, page, mdast, new VFile());
-    expect(codeOf(mdast, 0).value).toBe('a = 1\nb = 2');
+    expect(codeOf(mdast, 0).value).toBe('a = 1\nb = 2\nc = 3');
   });
   it('records the file as a dependency of the page', () => {
     const { root, session, page } = setup();
@@ -425,7 +428,11 @@ describe('loadCodeCellSources', () => {
   it('is an error naming the file when it is missing or a folder, and the cell keeps its source; // is the project root', () => {
     const { session, page } = setup();
     const mdast = tree(
-      { value: '', load: '_static/missing.py' },
+      {
+        value: '',
+        load: '_static/missing.py',
+        position: { start: { line: 7, column: 1 }, end: { line: 9, column: 4 } },
+      },
       { value: 'y = 2', load: '_static' },
       // A doubled slash still means the project root, not the file system's
       { value: '', load: '//shared.py' },
@@ -437,6 +444,8 @@ describe('loadCodeCellSources', () => {
     expect(codeOf(mdast, 2).value).toBe('SHARED = 1');
     expect(vfile.messages.map((m) => m.ruleId)).toEqual(['code-cell-loads', 'code-cell-loads']);
     expect(vfile.messages[0].message).toContain('_static/missing.py');
+    // The error points at the code node's position, which the directive sets
+    expect(vfile.messages[0].line).toBe(7);
     expect(vfile.messages[0].fatal).toBe(true);
   });
 });

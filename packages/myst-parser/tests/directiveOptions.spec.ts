@@ -38,6 +38,8 @@ describe('code-cell load', () => {
     expect(code.type).toBe('code');
     expect(code.load).toBe('helpers/model.py');
     expect(code.value).toBe('');
+    // For an error in myst-cli to name the cell's line
+    expect(code.position?.start.line).toBe(1);
   });
   test('is an error when it names no file', () => {
     for (const src of [

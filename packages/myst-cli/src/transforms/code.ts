@@ -48,8 +48,8 @@ export function loadCodeCellSources(
         content = fs.readFileSync(fullFile).toString();
       } catch {
         fileError(vfile, `code-cell "load" file not found: "${load}" (looked for ${fullFile})`, {
-          // The code node has no position; its cell does
-          node: block,
+          // The directive gives the code node its position
+          node,
           ruleId: RuleId.codeCellLoads,
         });
         return;
