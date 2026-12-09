@@ -1393,6 +1393,25 @@ cases:
 
       A glued figure.
       ```
+  - title: A glued figure's scale becomes a width in the same run
+    source: |
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      ```{glue:figure} a
+      :scale: 50%
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :label: glue-a
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-a
+      :width: 50%
+      ```
   - title: A glued figure from a cell that has a label uses it, and keeps an import still needed
     source: |
       ```{code-cell} ipython3

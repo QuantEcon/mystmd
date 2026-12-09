@@ -31,10 +31,11 @@ export const UPGRADE_RULES: UpgradeRule[] = [
   onlyDirective,
   rawHtml,
   youtube,
+  // Before imageScale, so that the scale of the figure it makes is converted too
+  glueFigure,
   imageScale,
   proofKind,
   bibliographyArgument,
-  glueFigure,
   mystnbFigure,
   hideOutputFalse,
   noExecuteTag,
