@@ -18,6 +18,11 @@ export type UpgradeContext = {
    * `project.references` in `myst.yml`
    */
   intersphinx?: string[];
+  /**
+   * The pages with a `{glue:figure}` that would label its cell `glue-<key>`,
+   * by that label, lower-cased
+   */
+  glueLabels?: Record<string, string[]>;
 };
 
 type Location = {

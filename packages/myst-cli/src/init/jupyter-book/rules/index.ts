@@ -16,6 +16,7 @@ import { rawHtml } from './rawHtml.js';
 import { youtube } from './youtube.js';
 
 export { collectLabels } from './labels.js';
+export { collectGlueLabels } from './glueFigure.js';
 
 /**
  * The rewrite rules, in the order they run

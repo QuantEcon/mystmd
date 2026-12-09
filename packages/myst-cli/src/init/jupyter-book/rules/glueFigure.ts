@@ -1,12 +1,46 @@
 import type { Block } from '../blocks.js';
-import { blockBody, findRoles, proseSegments } from '../blocks.js';
-import type { RuleAPI, UpgradeRule } from '../rule.js';
+import { blockBody, findRoles, proseSegments, scanDocument } from '../blocks.js';
+import type { RuleAPI, UpgradeContext, UpgradeRule } from '../rule.js';
 import { codeCells, optionEntries } from './options.js';
 
 const GLUE_IMPORT = /^\s*from\s+myst_nb\s+import\s+glue\s*$/;
 
 function escapeRegExp(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** A key or a page, as part of a label */
+function labelPart(text: string) {
+  return text.replace(/[^\w-]/g, '-');
+}
+
+/** The label a glued figure gives a cell that has none, before other pages are considered */
+function glueLabel(key: string) {
+  return `glue-${labelPart(key)}`;
+}
+
+/**
+ * The labels a page's glued figures would give their cells, lower-cased as
+ * mystmd matches labels; the upgrade collects them from every page, so that
+ * each label is made once in the project
+ */
+export function collectGlueLabels(lines: string[]): string[] {
+  return scanDocument(lines)
+    .blocks.filter((block) => block.name === 'glue:figure')
+    .map((block) => glueLabel(block.argument.trim()).toLowerCase());
+}
+
+/**
+ * The label for the cell of a glued figure that has none: `glue-<key>`, or
+ * `glue-<page>-<key>` when another page that comes before it, in sorted
+ * order, makes the same label; so a second run, or a run after a failed one,
+ * makes the same labels
+ */
+function newLabel(key: string, context: UpgradeContext): string {
+  const label = glueLabel(key);
+  const [first] = [...(context.glueLabels?.[label.toLowerCase()] ?? [])].sort();
+  if (!context.path || first === undefined || first === context.path) return label;
+  return `glue-${labelPart(context.path.replace(/\.[^./]*$/, ''))}-${labelPart(key)}`;
 }
 
 /**
@@ -248,7 +282,9 @@ function editCell(
 /**
  * A glued figure becomes a figure that embeds the output of a labelled cell
  *
- * The cell that produced the figure gets a label (its own, or `glue-<key>`),
+ * The cell that produced the figure gets a label (its own, or `glue-<key>`,
+ * or `glue-<page>-<key>` when a page before it in sorted order makes
+ * `glue-<key>` too, so that the label is unique in the project),
  * `{glue:figure} key` becomes `{figure} #<label>` with its caption and
  * options, and the `glue(...)` call is removed; so is
  * `from myst_nb import glue` once the page makes no other glue call, unless it
@@ -378,8 +414,13 @@ export const glueFigure: UpgradeRule = {
         }
       }
       const existing = cellLabel(lines, cell);
-      const label = existing ?? `glue-${key.replace(/[^\w-]/g, '-')}`;
-      if (!existing && labels.has(label.toLowerCase())) {
+      const label = existing ?? newLabel(key, api.context);
+      // A label that names the page is also taken when another page's glued
+      // figure makes it as its own glue-<key>
+      const taken =
+        labels.has(label.toLowerCase()) ||
+        (label !== glueLabel(key) && !!api.context.glueLabels?.[label.toLowerCase()]);
+      if (!existing && taken) {
         api.fail(block.open, `{glue:figure} ${key}: the label ${label} is already taken`);
         return;
       }

@@ -152,4 +152,16 @@ describe('myst upgrade', () => {
       'See {doc}`gone`.\n',
     );
   });
+
+  it('labels the cells of a key glued on two pages apart, and a second run changes nothing', async () => {
+    const page =
+      '```{code-cell} ipython3\nfig = plt.figure()\nglue("a", fig)\n```\n\n```{glue:figure} a\n```\n';
+    inProject({ 'two.md': page, 'one.md': page });
+    await upgrade(new Session(), { syntaxOnly: true, backup: false });
+    expect(fs.readFileSync('one.md', 'utf-8')).toContain('```{figure} #glue-a\n');
+    expect(fs.readFileSync('two.md', 'utf-8')).toContain('```{figure} #glue-two-a\n');
+    const upgraded = listFiles(dir);
+    await upgrade(new Session(), { syntaxOnly: true, backup: false });
+    expect(listFiles(dir)).toEqual(upgraded);
+  });
 });

@@ -11,7 +11,7 @@ import type { INotebookContent } from '@jupyterlab/nbformat';
 import { scanDocument } from './blocks.js';
 import type { RuleAPI, UpgradeContext, UpgradeReport, UpgradeRule } from './rule.js';
 import { createUpgradeReport } from './rule.js';
-import { UPGRADE_RULES, collectLabels } from './rules/index.js';
+import { UPGRADE_RULES, collectGlueLabels, collectLabels } from './rules/index.js';
 
 export type { UpgradeChange, UpgradeContext, UpgradeIssue, UpgradeReport } from './rule.js';
 export { createUpgradeReport } from './rule.js';
@@ -124,6 +124,16 @@ export async function planProjectSyntaxUpgrade(
   });
   const sortedLabels = [...labels].sort();
 
+  // The pages whose glued figures would make each label, so that one label
+  // is not made on two pages; a notebook's glued figures fail, making none
+  const glueLabels: Record<string, string[]> = {};
+  documents.forEach((doc) => {
+    if (doc.kind !== 'markdown') return;
+    new Set(collectGlueLabels(doc.data.split(SPLIT_PATTERN))).forEach((label) => {
+      glueLabels[label] = [...(glueLabels[label] ?? []), doc.path];
+    });
+  });
+
   const report = createUpgradeReport();
   const pending: SyntaxUpgradePlan['pending'] = [];
   for (const doc of documents) {
@@ -133,6 +143,7 @@ export async function planProjectSyntaxUpgrade(
       labels: sortedLabels,
       bibliography: opts.bibliography,
       intersphinx: opts.intersphinx,
+      glueLabels,
     };
     if (doc.kind === 'markdown') {
       // Upgrade entire Markdown document in one pass
