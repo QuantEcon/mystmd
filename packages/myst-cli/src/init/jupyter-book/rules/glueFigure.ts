@@ -164,6 +164,16 @@ function callsGlue(line: string): boolean {
   return !/^\s*#/.test(line) && /\bglue\s*\(/.test(line);
 }
 
+/**
+ * Whether a line of code other than the import names glue: in a call, or as
+ * a value, `partial(glue, display=False)`; not as an attribute or in a comment
+ */
+function namesGlue(line: string): boolean {
+  return (
+    !/^\s*#/.test(line) && !GLUE_IMPORT.test(line) && /(?<![\w.])glue\b/.test(withoutComment(line))
+  );
+}
+
 /** Whether a line of code assigns to `name`, as `fig = …` or `fig, ax = …` */
 function assignsTo(line: string, name: string): boolean {
   const target = /^\s*([\w\s.,()[\]]+?)\s*=(?!=)/.exec(line)?.[1];
@@ -363,8 +373,9 @@ function misreadOptions(
  * `glue-<key>` too, so that the label is unique in the project),
  * `{glue:figure} key` becomes `{figure} #<label>` with its caption and
  * options, and the `glue(...)` call is removed; so is
- * `from myst_nb import glue` once the page makes no other glue call, unless it
- * is indented, inside a block of code, where it is left with a notice. A key
+ * `from myst_nb import glue` once no other code line of the page names glue,
+ * in a call or as a value, unless the import is indented, inside a block of
+ * code, where it is left with a notice. A key
  * that is glued nowhere on the page, glued more than once, or used by another
  * glue role or directive fails.
  *
@@ -580,10 +591,10 @@ export const glueFigure: UpgradeRule = {
     });
 
     if (!removed.size) return;
-    // The import goes once nothing on the page calls glue
+    // The import goes once no other code line on the page names glue
     const remaining = cells.some((cell) =>
       blockBody(lines, cell).some(
-        (line, offset) => !removed.has(cell.bodyStart + offset) && callsGlue(line),
+        (line, offset) => !removed.has(cell.bodyStart + offset) && namesGlue(line),
       ),
     );
     if (remaining) return;

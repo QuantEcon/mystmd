@@ -1909,6 +1909,65 @@ cases:
       - line: 17
         rule: glue-figure
         message: the tags would be ["hide-input","remove-output hide-output"]
+  - title: The glue import is kept while another code line names glue as a value
+    source: |
+      ```{code-cell} ipython3
+      from myst_nb import glue
+      from functools import partial
+      glue_hidden = partial(glue, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      from myst_nb import glue
+      from functools import partial
+      glue_hidden = partial(glue, display=False)
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-a
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-a
+      ```
+  - title: The glue import goes when glue is named only in a comment, as an attribute or in a longer name
+    source: |
+      ```{code-cell} ipython3
+      from myst_nb import glue
+      # glue the figure below
+      results.glue = None  # glue
+      glue_keys = []
+      ```
+
+      ```{code-cell} ipython3
+      fig = plt.figure()
+      glue("a", fig)
+      ```
+
+      ```{glue:figure} a
+      ```
+    result: |
+      ```{code-cell} ipython3
+      # glue the figure below
+      results.glue = None  # glue
+      glue_keys = []
+      ```
+
+      ```{code-cell} ipython3
+      :label: glue-a
+      fig = plt.figure()
+      ```
+
+      ```{figure} #glue-a
+      ```
   - title: An indented glue import is left in place, with a notice
     source: |
       ```{code-cell} ipython3
