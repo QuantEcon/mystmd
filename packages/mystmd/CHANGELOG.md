@@ -1,5 +1,15 @@
 # mystmd
 
+## 1.15.0
+
+No changes in this release.
+
+## 1.14.0
+
+### Patch Changes
+
+- 5a2b22e: Update eslint package metadata
+
 ## 1.13.0
 
 ### Patch Changes

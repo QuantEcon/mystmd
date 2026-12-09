@@ -1,5 +1,28 @@
 # myst-config
 
+## 1.13.0
+
+### Minor Changes
+
+- 30f0ea3: Add `paths` to `error_rules` to restrict a rule to files that match glob patterns. A rule can combine `paths` with `keys`. The `--debug` suppression hint now shows the file path.
+
+### Patch Changes
+
+- Updated dependencies [4d1e858]
+  - myst-frontmatter@1.13.0
+  - myst-common@1.13.0
+
+## 1.12.0
+
+### Patch Changes
+
+- 5a2b22e: Update eslint package metadata
+- Updated dependencies [5a2b22e]
+- Updated dependencies [fe3a7d4]
+  - myst-common@1.12.0
+  - myst-frontmatter@1.12.0
+  - simple-validators@1.2.2
+
 ## 1.11.0
 
 ### Minor Changes

@@ -307,13 +307,8 @@ const plugin: Plugin<[PageFrontmatter?, IpynbOptions?], Root, VFile> = function 
   frontmatter?,
   options?,
 ) {
-  this.Compiler = (node, file) => {
-    return writeIpynb(file, node, frontmatter, options);
-  };
-
-  return (node: Root) => {
-    // Preprocess
-    return node;
+  this.compiler = (node, file) => {
+    return writeIpynb(file, node as Root, frontmatter, options);
   };
 };
 

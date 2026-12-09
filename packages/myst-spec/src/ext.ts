@@ -168,6 +168,7 @@ export type Iframe = Target & {
   type: 'iframe';
   src: string;
   width?: string;
+  height?: string;
   align?: Image['align'];
   class?: Image['class'];
   title?: string;
