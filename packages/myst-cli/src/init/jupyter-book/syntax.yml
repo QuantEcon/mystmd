@@ -268,6 +268,22 @@ cases:
       <!-- -->
 
       Inline <!--> {cite:p}`b` <!-- --> and <!---> {cite:p}`c` <!-- -->.
+  - title: '{doc} after a "!" becomes a link, not an image'
+    context:
+      path: page.md
+      files: [page.md, intro.md]
+    source: |
+      Wow!{doc}`intro` and !{doc}`the intro <intro>`, but not \!{doc}`intro`.
+    result: |
+      Wow\![](./intro.md) and \![the intro](./intro.md), but not \![](./intro.md).
+  - title: '{doc} text that ends in a backslash, or holds brackets, keeps the link whole'
+    context:
+      path: page.md
+      files: [page.md, intro.md]
+    source: |
+      See {doc}`C:\ <intro>`, {doc}`a [b] <intro>` and {doc}`c\\] <intro>`.
+    result: |
+      See [C:\\](./intro.md), [a \[b\]](./intro.md) and [c\\\]](./intro.md).
   # notebook-header
   - title: Notebook logo header in a raw html block is deleted with the blank line below it
     source: |
