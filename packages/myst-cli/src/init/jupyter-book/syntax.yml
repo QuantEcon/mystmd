@@ -1030,11 +1030,33 @@ cases:
       labels: [a-section-target]
       intersphinx: [numpy]
     source: |
-      See {any}`numpy.array`.
+      See {any}`numpy.array`, {any}`~numpy.linalg.norm` and {any}`a.b.c`.
     skips:
       - line: 1
         rule: any-role
         message: intersphinx
+      - line: 1
+        rule: any-role
+        message: ~numpy.linalg.norm
+      - line: 1
+        rule: any-role
+        message: a.b.c
+  - title: '{any} to a path or a file name that is not in the project fails, with a mapping too'
+    context:
+      labels: [a-section-target]
+      intersphinx: [numpy]
+    source: |
+      See {any}`../missing`, {any}`./typo` and {any}`the page <missing.md>`.
+    failures:
+      - line: 1
+        rule: any-role
+        message: ../missing
+      - line: 1
+        rule: any-role
+        message: ./typo
+      - line: 1
+        rule: any-role
+        message: missing.md
   - title: '{any} with the prefix of an inventory in the intersphinx mapping is skipped'
     context:
       labels: [a-section-target]
