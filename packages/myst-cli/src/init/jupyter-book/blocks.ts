@@ -147,10 +147,10 @@ function parseBlocks(lines: string[]): { code: LineRange[]; directives: ParsedDi
     const at = (offset: number, indented: boolean) =>
       text.every((line, j) => {
         const source = lines[start + offset + j];
-        const content = line.trimStart();
-        if (start + offset + j > end || !source?.endsWith(content)) return false;
-        if (!indented || !content) return true;
-        return indentWidth(source.slice(0, source.length - content.length)) >= 4;
+        const rest = line.trimStart();
+        if (start + offset + j > end || !source?.endsWith(rest)) return false;
+        if (!indented || !rest) return true;
+        return indentWidth(source.slice(0, source.length - rest.length)) >= 4;
       });
     const fenced =
       /(`{3,}|~{3,}|:{3,})/.test(lines[start]) &&

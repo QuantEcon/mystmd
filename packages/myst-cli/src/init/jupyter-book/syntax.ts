@@ -473,12 +473,11 @@ function upgradeNotes(
       // eslint-disable-next-line no-useless-escape
       /^(:{3,}|`{3,})\s*\{([^\}]+)\}/,
       // Replace it with :::{foo} or ```{foo}
-      (_, prefix, name) => `${prefix}{${name.toLowerCase()}}`,
+      (_, prefix, written) => `${prefix}{${written.toLowerCase()}}`,
     );
     // A fence that is indented or quoted is not matched: mystmd matches names
     // exactly, so the admonition would be an unknown directive, and it fails
     if (newLine === documentLines[start - 1]) {
-      const name = (node as any).name as string;
       onFail?.(
         start - 1,
         `{${name}} is not a directive mystmd knows, and its fence is indented or quoted, ` +
