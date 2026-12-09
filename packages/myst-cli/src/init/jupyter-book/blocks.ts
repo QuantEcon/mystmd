@@ -255,6 +255,12 @@ function scanRange(
       if (listing) {
         for (let k = i + 1; k <= parsedEnd; k++) doc.code[k] = true;
       }
+      // The close the scanner found, when it closes no directive of the
+      // parser's (in an HTML block, say), opens nothing either
+      if (closed && ![...ends.values()].includes(end)) {
+        doc.fence[end] = true;
+        skip[end] = true;
+      }
       i = listing ? parsedEnd + 1 : i + 1;
       continue;
     }
