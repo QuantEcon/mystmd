@@ -863,7 +863,7 @@ cases:
     source: |
       ```{code-cell} ipython3
       s = """
-      > ```{note}
+      > ```{raw} html
       """
       ```
   # cite-parenthetical
