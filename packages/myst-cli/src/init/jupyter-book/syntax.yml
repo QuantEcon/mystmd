@@ -671,6 +671,43 @@ cases:
       - line: 8
         rule: doc-links
         message: missing
+  - title: A code cell left open in a list item fails, and hides nothing after the list
+    context:
+      path: page.md
+      files: [page.md]
+    source: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         x = 1
+
+      Para.
+
+      ```python
+      y
+      ```
+
+      After {doc}`missing` and {cite}`a`.
+    result: |
+      1. Run:
+
+         ```{code-cell} ipython3
+         x = 1
+
+      Para.
+
+      ```python
+      y
+      ```
+
+      After {doc}`missing` and {cite:p}`a`.
+    failures:
+      - line: 3
+        rule: unread-directive
+        message: '{code-cell} has no closing fence'
+      - line: 12
+        rule: doc-links
+        message: missing
   - title: A glossary in a blockquote or on the line of a list item fails, and is left as it is
     source: |
       > :::{glossary}

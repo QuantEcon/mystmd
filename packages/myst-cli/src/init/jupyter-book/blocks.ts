@@ -156,6 +156,7 @@ function scanRange(
   parent: Block | undefined,
   doc: ScannedDocument,
   skip: boolean[],
+  ends: Map<number, number>,
 ) {
   let i = from;
   while (i < to) {
@@ -199,6 +200,19 @@ function scanRange(
       i += 1;
       continue;
     }
+    // A directive the parser ends earlier (a listing left open in a list item,
+    // say) is not opened, so it is unread: scanning goes on after its body,
+    // which is code for a listing
+    const parsedEnd = ends.get(i);
+    const last = closed ? end : to - 1;
+    if (parsedEnd !== undefined && lines.slice(parsedEnd + 1, last + 1).some((l) => l.trim())) {
+      doc.fence[i] = true;
+      if (listing) {
+        for (let k = i + 1; k <= parsedEnd; k++) doc.code[k] = true;
+      }
+      i = listing ? parsedEnd + 1 : i + 1;
+      continue;
+    }
     const options = isDirective
       ? scanOptions(lines, i, end)
       : { start: i + 1, end: i + 1, yaml: false };
@@ -225,7 +239,7 @@ function scanRange(
       if (options.yaml) {
         for (let k = options.start; k < options.end; k++) doc.code[k] = true;
       }
-      scanRange(lines, block.bodyStart, end, block, doc, skip);
+      scanRange(lines, block.bodyStart, end, block, doc, skip, ends);
     }
     i = end + 1;
   }
@@ -278,7 +292,8 @@ export function scanDocument(lines: string[]): ScannedDocument {
       mark(skip, body);
     }
   });
-  scanRange(lines, doc.frontmatterEnd, lines.length, undefined, doc, skip);
+  const ends = new Map(parsed.directives.map(({ start, end }) => [start, end]));
+  scanRange(lines, doc.frontmatterEnd, lines.length, undefined, doc, skip, ends);
   // A directive the scanner did not open, outside code, is unread
   const opened = new Set(doc.blocks.map((block) => block.open));
   doc.unread = parsed.directives
