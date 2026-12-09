@@ -8,7 +8,7 @@ import type { ISession } from '../../session/types.js';
 import { makeExecutable } from 'myst-cli-utils';
 import { parse, join, sep } from 'node:path';
 import type { INotebookContent } from '@jupyterlab/nbformat';
-import { scanDocument } from './blocks.js';
+import { namesDirective, scanDocument } from './blocks.js';
 import type { RuleAPI, UpgradeContext, UpgradeReport, UpgradeRule } from './rule.js';
 import { createUpgradeReport } from './rule.js';
 import {
@@ -450,6 +450,16 @@ export async function upgradeContent(
   return didUpgrade ? lines : undefined;
 }
 
+/**
+ * The failure of a legacy rule on a directive the parser misplaces
+ */
+function misplaced(name: string, remedy: string): string {
+  return (
+    `{${name}} near this line cannot be read, as mystmd's parser misplaces a directive ` +
+    `in a directive body that has --- lines after its options: ${remedy}`
+  );
+}
+
 const admonitionPattern =
   /^(attention|caution|danger|error|important|hint|note|seealso|tip|warning)$/;
 
@@ -473,6 +483,13 @@ function upgradeNotes(
   let didUpgrade = false;
   mixedCaseAdmonitions.forEach((node) => {
     const start = node.position!.start.line;
+    const name = (node as any).name as string;
+    // The parser misplaces a directive in a directive body that has `---`
+    // lines after its YAML options: one whose line does not name it fails
+    if (!namesDirective(documentLines[start - 1] ?? '', name)) {
+      onFail?.(start - 1, misplaced(name, `write {${name.toLowerCase()}}`));
+      return;
+    }
 
     // Find declaration immediately _above_ body node
     const newLine = documentLines[start - 1].replace(
@@ -480,12 +497,11 @@ function upgradeNotes(
       // eslint-disable-next-line no-useless-escape
       /^(:{3,}|`{3,})\s*\{([^\}]+)\}/,
       // Replace it with :::{foo} or ```{foo}
-      (_, prefix, name) => `${prefix}{${name.toLowerCase()}}`,
+      (_, prefix, written) => `${prefix}{${written.toLowerCase()}}`,
     );
     // A fence that is indented or quoted is not matched: mystmd matches names
     // exactly, so the admonition would be an unknown directive, and it fails
     if (newLine === documentLines[start - 1]) {
-      const name = (node as any).name as string;
       onFail?.(
         start - 1,
         `{${name}} is not a directive mystmd knows, and its fence is indented or quoted, ` +
@@ -524,6 +540,12 @@ function upgradeGlossary(
     const open = node.position!.start.line - 1;
     // A glossary opened on a line to skip (0-based) is left alone
     if (skip?.has(open)) continue;
+    // So is one the parser misplaces (in a directive body that has `---`
+    // lines after its YAML options), which fails
+    if (!namesDirective(original[open] ?? '', 'glossary')) {
+      onFail?.(open, misplaced('glossary', 'convert it by hand'));
+      continue;
+    }
     const nodeLines = ((node as any).value as string).split(SPLIT_PATTERN);
 
     // A glossary that is already a MyST definition list is left alone
