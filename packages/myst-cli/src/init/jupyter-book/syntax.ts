@@ -11,7 +11,12 @@ import type { INotebookContent } from '@jupyterlab/nbformat';
 import { scanDocument } from './blocks.js';
 import type { RuleAPI, UpgradeContext, UpgradeReport, UpgradeRule } from './rule.js';
 import { createUpgradeReport } from './rule.js';
-import { UPGRADE_RULES, collectGlueLabels, collectLabels } from './rules/index.js';
+import {
+  UPGRADE_RULES,
+  collectGlueLabels,
+  collectLabels,
+  mystnbCodeCellFailure,
+} from './rules/index.js';
 
 export type { UpgradeChange, UpgradeContext, UpgradeIssue, UpgradeReport } from './rule.js';
 export { createUpgradeReport } from './rule.js';
@@ -156,9 +161,13 @@ export async function planProjectSyntaxUpgrade(
         pending.push({ path: doc.path, content: maybeNewLines.join(eol) });
       }
     } else {
-      // Upgrade each markdown cell of the notebook; code cells are not reached
+      // Upgrade each markdown cell of the notebook; code cells are not
+      // reached, and their mystnb metadata fails
       let didUpgrade = false;
       for (const [index, cell] of doc.notebook.cells.entries()) {
+        const failure =
+          cell.cell_type === 'code' ? mystnbCodeCellFailure(cell.metadata) : undefined;
+        if (failure) report.failures.push({ file: doc.path, cell: index, ...failure });
         if (cell.cell_type !== 'markdown') continue;
         const maybeNewLines = await upgradeContent(cellLines(cell), {
           context,

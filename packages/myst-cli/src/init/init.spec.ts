@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { Session } from '../session';
 import { init } from './init';
+import { planProjectSyntaxUpgrade } from './jupyter-book/syntax';
 import { upgrade } from './jupyter-book/upgrade';
 
 vi.mock('inquirer', () => ({
@@ -163,5 +164,44 @@ describe('myst upgrade', () => {
     const upgraded = listFiles(dir);
     await upgrade(new Session(), { syntaxOnly: true, backup: false });
     expect(listFiles(dir)).toEqual(upgraded);
+  });
+
+  it('fails on the mystnb metadata of a notebook code cell, naming the file and the cell', async () => {
+    const cell = (metadata: Record<string, unknown>) => ({
+      cell_type: 'code',
+      metadata,
+      source: ['plt.show()'],
+      outputs: [],
+      execution_count: null,
+    });
+    const notebook = {
+      cells: [
+        { cell_type: 'markdown', metadata: {}, source: ['# A notebook'] },
+        cell({ tags: ['hide-input'] }),
+        cell({ mystnb: { figure: { caption: 'A walk', name: 'fig-walk' } } }),
+        cell({ mystnb: { code_prompt_show: 'Show' } }),
+      ],
+      metadata: {},
+      nbformat: 4,
+      nbformat_minor: 5,
+    };
+    inProject({ 'page.ipynb': JSON.stringify(notebook) });
+    const { report } = await planProjectSyntaxUpgrade(new Session());
+    expect(report.failures).toEqual([
+      {
+        file: 'page.ipynb',
+        cell: 2,
+        line: 1,
+        rule: 'mystnb-figure',
+        message: expect.stringMatching(/^mystnb figure\.caption, figure\.name .*mystmd#114/),
+      },
+      {
+        file: 'page.ipynb',
+        cell: 3,
+        line: 1,
+        rule: 'mystnb-figure',
+        message: expect.stringMatching(/^mystnb code_prompt_show .*mystmd#114/),
+      },
+    ]);
   });
 });

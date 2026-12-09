@@ -17,6 +17,7 @@ import { youtube } from './youtube.js';
 
 export { collectLabels } from './labels.js';
 export { collectGlueLabels } from './glueFigure.js';
+export { mystnbCodeCellFailure } from './mystnbFigure.js';
 
 /**
  * The rewrite rules, in the order they run

@@ -1,5 +1,5 @@
 import yaml from 'js-yaml';
-import type { UpgradeRule } from '../rule.js';
+import type { UpgradeIssue, UpgradeRule } from '../rule.js';
 import { excerpt } from '../rule.js';
 import { codeCells, optionEntries } from './options.js';
 
@@ -19,7 +19,8 @@ function yamlLine(key: string, value: string, indent: string): string[] {
  * `figure.name` becomes `label` and `figure.caption` becomes `caption`
  *
  * `width` and `alt` have no code-cell option yet (QuantEcon/mystmd#114), and
- * any other key is unknown: either fails, and the cell is left as it was.
+ * any other key is unknown: either fails, and the cell is left as it was. In
+ * a notebook, the metadata of a code cell fails (see `mystnbCodeCellFailure`).
  */
 export const mystnbFigure: UpgradeRule = {
   name: 'mystnb-figure',
@@ -110,3 +111,30 @@ export const mystnbFigure: UpgradeRule = {
       });
   },
 };
+
+/**
+ * The failure for the `mystnb` metadata of a notebook's code cell, if it has any
+ *
+ * The upgrade rewrites only a notebook's markdown cells, and mystmd does not
+ * read `mystnb` metadata, so the cell would lose its caption and figure
+ * number: the metadata fails, at the cell's first line, as the keys that wait
+ * on QuantEcon/mystmd#114 fail in a `{code-cell}`.
+ */
+export function mystnbCodeCellFailure(
+  metadata: Record<string, unknown> | undefined,
+): Omit<UpgradeIssue, 'file' | 'cell'> | undefined {
+  const mystnb = metadata?.mystnb;
+  if (mystnb === undefined) return undefined;
+  const isMapping = (value: unknown): value is Record<string, unknown> =>
+    !!value && typeof value === 'object' && !Array.isArray(value);
+  const keys = isMapping(mystnb)
+    ? Object.entries(mystnb).flatMap(([group, value]) =>
+        isMapping(value) ? Object.keys(value).map((key) => `${group}.${key}`) : [group],
+      )
+    : [];
+  return {
+    line: 1,
+    rule: mystnbFigure.name,
+    message: `mystnb ${keys.join(', ') || 'metadata'} on a notebook's code cell cannot be converted: the upgrade rewrites only a notebook's markdown cells, and mystmd does not read mystnb metadata (QuantEcon/mystmd#114)`,
+  };
+}
