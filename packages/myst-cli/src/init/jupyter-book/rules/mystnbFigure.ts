@@ -1,10 +1,8 @@
 import yaml from 'js-yaml';
 import type { UpgradeIssue, UpgradeRule } from '../rule.js';
 import { excerpt } from '../rule.js';
+import { outputWidth as widthValue } from '../../../transforms/code.js';
 import { codeCells, optionEntries } from './options.js';
-
-/** Keys the code-cell options cannot carry until QuantEcon/mystmd#114 adds them */
-const NEEDS_CODE_CELL_OPTIONS = new Set(['figure.width', 'image.width', 'image.alt']);
 
 function yamlLine(key: string, value: string, indent: string): string[] {
   return yaml
@@ -16,11 +14,13 @@ function yamlLine(key: string, value: string, indent: string): string[] {
 
 /**
  * The `mystnb` figure metadata of a code cell becomes its own options:
- * `figure.name` becomes `label` and `figure.caption` becomes `caption`
+ * `figure.name` becomes `label`, `figure.caption` becomes `caption`,
+ * `figure.width` and `image.width` become `width`, and `image.alt` becomes
+ * `alt` (the code-cell options of QuantEcon/mystmd#114)
  *
- * `width` and `alt` have no code-cell option yet (QuantEcon/mystmd#114), and
- * any other key is unknown: either fails, and the cell is left as it was. In
- * a notebook, the metadata of a code cell fails (see `mystnbCodeCellFailure`).
+ * Any other key is unknown and fails, as do two different widths and an
+ * option the cell already has; the cell is then left as it was. In a
+ * notebook, the metadata of a code cell fails (see `mystnbCodeCellFailure`).
  */
 export const mystnbFigure: UpgradeRule = {
   name: 'mystnb-figure',
@@ -58,9 +58,9 @@ export const mystnbFigure: UpgradeRule = {
           api.fail(entry.line, `mystnb metadata is not a mapping: rewrite it by hand`);
           return;
         }
-        const pending: string[] = [];
         const unknown: string[] = [];
-        const values: { label?: string; caption?: string } = {};
+        const values: { label?: string; caption?: string; width?: string; alt?: string } = {};
+        const widths: { path: string; value: string }[] = [];
         Object.entries(mystnb as Record<string, unknown>).forEach(([group, value]) => {
           if ((group !== 'figure' && group !== 'image') || !value || typeof value !== 'object') {
             unknown.push(group);
@@ -68,27 +68,33 @@ export const mystnbFigure: UpgradeRule = {
           }
           Object.entries(value as Record<string, unknown>).forEach(([key, item]) => {
             const path = `${group}.${key}`;
-            if (NEEDS_CODE_CELL_OPTIONS.has(path)) {
-              pending.push(path);
-            } else if (path === 'figure.name' && typeof item === 'string') {
+            const width = key === 'width' ? widthValue(item) : undefined;
+            if (path === 'figure.name' && typeof item === 'string') {
               values.label = item;
             } else if (path === 'figure.caption' && typeof item === 'string') {
               values.caption = item;
+            } else if (width !== undefined) {
+              widths.push({ path, value: width });
+            } else if (path === 'image.alt' && typeof item === 'string' && item.trim()) {
+              values.alt = item;
             } else {
               unknown.push(path);
             }
           });
         });
-        if (pending.length) {
-          api.fail(
-            entry.line,
-            `mystnb ${pending.join(', ')} cannot be converted until the code cell has width and alt options (QuantEcon/mystmd#114)`,
-          );
-        }
         if (unknown.length) {
           api.fail(entry.line, `mystnb ${unknown.join(', ')} cannot be converted`);
+          return;
         }
-        if (pending.length || unknown.length) return;
+        // `figure.width` and `image.width` both size the output image
+        if (new Set(widths.map(({ value }) => value)).size > 1) {
+          api.fail(
+            entry.line,
+            `mystnb ${widths.map(({ path, value }) => `${path} (${value})`).join(' and ')} differ: the cell has one width`,
+          );
+          return;
+        }
+        if (widths.length) values.width = widths[0].value;
         const existing = entries.filter((item) => !item.nested).map((item) => item.key);
         // `name` is an alias of `label`
         const clash = [
@@ -96,6 +102,8 @@ export const mystnbFigure: UpgradeRule = {
             ? existing.filter((key) => key === 'label' || key === 'name')
             : []),
           ...(values.caption !== undefined && existing.includes('caption') ? ['caption'] : []),
+          ...(values.width !== undefined && existing.includes('width') ? ['width'] : []),
+          ...(values.alt !== undefined && existing.includes('alt') ? ['alt'] : []),
         ];
         if (clash.length) {
           api.fail(entry.line, `the cell already has ${clash.join(' and ')}: rewrite it by hand`);
@@ -105,6 +113,8 @@ export const mystnbFigure: UpgradeRule = {
         const replacement = [
           ...(values.label !== undefined ? yamlLine('label', values.label, indent) : []),
           ...(values.caption !== undefined ? yamlLine('caption', values.caption, indent) : []),
+          ...(values.width !== undefined ? yamlLine('width', values.width, indent) : []),
+          ...(values.alt !== undefined ? yamlLine('alt', values.alt, indent) : []),
         ];
         const last = entries[end - 1].line;
         api.change(entry.line, excerpt(subtree), excerpt(replacement));
@@ -118,8 +128,8 @@ export const mystnbFigure: UpgradeRule = {
  *
  * The upgrade rewrites only a notebook's markdown cells, and mystmd does not
  * read `mystnb` metadata, so the cell would lose its caption and figure
- * number: the metadata fails, at the cell's first line, as the keys that wait
- * on QuantEcon/mystmd#114 fail in a `{code-cell}`.
+ * number: the metadata fails, at the cell's first line, naming the metadata
+ * keys mystmd reads instead.
  */
 export function mystnbCodeCellFailure(
   metadata: Record<string, unknown> | undefined,
@@ -136,6 +146,6 @@ export function mystnbCodeCellFailure(
   return {
     line: 1,
     rule: mystnbFigure.name,
-    message: `mystnb ${keys.join(', ') || 'metadata'} on a notebook's code cell cannot be converted: the upgrade rewrites only a notebook's markdown cells, and mystmd does not read mystnb metadata (QuantEcon/mystmd#114)`,
+    message: `mystnb ${keys.join(', ') || 'metadata'} on a notebook's code cell cannot be converted: the upgrade rewrites only a notebook's markdown cells, and mystmd does not read mystnb metadata (it reads a code cell's own label, caption, width and alt metadata)`,
   };
 }
