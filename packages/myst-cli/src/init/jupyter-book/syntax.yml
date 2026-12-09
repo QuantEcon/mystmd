@@ -892,6 +892,16 @@ cases:
       - line: 2
         rule: doc-links
         message: missing
+  - title: Code indented with tabs in a list item or a blockquote is found where it is
+    context:
+      path: page.md
+      files: [page.md]
+    source: "1. ```python\n\tx = {cite}`a`\n   ```\n\nAfter {doc}`missing` and {cite}`b`.\n\n- Item:\n\n\t\tsee {doc}`other` and {cite}`c`\n\n>\t\tsee {cite}`d`\n"
+    result: "1. ```python\n\tx = {cite}`a`\n   ```\n\nAfter {doc}`missing` and {cite:p}`b`.\n\n- Item:\n\n\t\tsee {doc}`other` and {cite}`c`\n\n>\t\tsee {cite}`d`\n"
+    failures:
+      - line: 5
+        rule: doc-links
+        message: missing
   # cite-parenthetical
   - title: Plain {cite} becomes {cite:p}, in prose, directive bodies and footnotes
     source: |

@@ -141,13 +141,16 @@ function parseBlocks(lines: string[]): { code: LineRange[]; directives: ParsedDi
   const holdsCode = (node: GenericNode) => {
     const { start, end } = range(node);
     const text: string[] = (node.value ?? '').split('\n');
-    // Whether the text is found from line `start + offset`, indented when it must be
+    // Whether the text is found from line `start + offset`, indented when it
+    // must be. Leading whitespace is left out of the comparison, since the
+    // parser turns a tab that indentation partly takes into spaces
     const at = (offset: number, indented: boolean) =>
       text.every((line, j) => {
         const source = lines[start + offset + j];
-        if (start + offset + j > end || !source?.endsWith(line)) return false;
-        if (!indented || !line.trim()) return true;
-        return indentWidth(source.slice(0, source.length - line.length)) >= 4;
+        const content = line.trimStart();
+        if (start + offset + j > end || !source?.endsWith(content)) return false;
+        if (!indented || !content) return true;
+        return indentWidth(source.slice(0, source.length - content.length)) >= 4;
       });
     const fenced =
       /(`{3,}|~{3,}|:{3,})/.test(lines[start]) &&
