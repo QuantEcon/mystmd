@@ -1,6 +1,7 @@
 import type { UpgradeRule } from '../rule.js';
 import { anyRole } from './anyRole.js';
 import { bibliographyArgument } from './bibliography.js';
+import { contentsDepth } from './contentsDepth.js';
 import { citeParenthetical } from './cite.js';
 import { docLinks } from './docLinks.js';
 import { glueFigure } from './glueFigure.js';
@@ -44,6 +45,7 @@ export const UPGRADE_RULES: UpgradeRule[] = [
   // Before imageScale, so that the scale of the figure it makes is converted too
   glueFigure,
   imageScale,
+  contentsDepth,
   proofKind,
   bibliographyArgument,
   mystnbFigure,

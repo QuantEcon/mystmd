@@ -2056,6 +2056,70 @@ cases:
 
       ::::
   # mystnb-figure
+  - title: A contents depth of 2 becomes 1
+    source: |
+      # Kalman filter
+
+      ```{contents} Contents
+      :depth: 2
+      ```
+
+      ## Overview
+    result: |
+      # Kalman filter
+
+      ```{contents} Contents
+      :depth: 1
+      ```
+
+      ## Overview
+  - title: A contents depth of 2 in a YAML option block, quoted, or in a colon fence becomes 1
+    source: |
+      ```{contents}
+      ---
+      depth: '2'
+      local: true
+      ---
+      ```
+
+      :::{contents} Contents
+      :depth:2
+      :::
+    result: |
+      ```{contents}
+      ---
+      depth: '1'
+      local: true
+      ---
+      ```
+
+      :::{contents} Contents
+      :depth:1
+      :::
+  - title: A contents depth of 1, and a contents without a depth, are left alone
+    source: |
+      ```{contents} Contents
+      :depth: 1
+      ```
+
+      ```{contents}
+      ```
+  - title: Any other contents depth fails
+    source: |
+      ```{contents} Contents
+      :depth: 3
+      ```
+
+      ```{contents}
+      :depth: two
+      ```
+    failures:
+      - line: 2
+        rule: contents-depth
+        message: depth "3" cannot be converted
+      - line: 6
+        rule: contents-depth
+        message: depth "two" cannot be converted
   - title: A mystnb figure caption and name become the cell's caption and label
     source: |
       ```{code-cell} ipython3
