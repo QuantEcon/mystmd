@@ -169,7 +169,7 @@ $$
 
 See [](#row-first) and [](#row-last).
 
-A starred environment (`align*`, `gather*`, `alignat*`) without a label is not numbered, and neither are the rows of a starred environment with several rows; a `\tag{...}` still shows its mark on its row. A label on the whole environment, such as the `label` option of a `math` directive, refers to its first numbered row, and an environment with a single row is numbered as one equation. In $\LaTeX$ exports, the row labels of an environment that is not starred are kept, so the PDF numbers those rows and their references the same way; a label on the whole environment is not written to the export.
+A starred environment (`align*`, `gather*`, `alignat*`) without a label is not numbered, and neither are the rows of a starred environment with several rows; a `\tag{...}` still shows its mark on its row. An environment that is not starred and has a single row is numbered as one equation. A label on the whole environment, such as the `label` option of a `math` directive, refers to its first numbered row. In $\LaTeX$ exports, the row labels of an environment with several rows are written to the export, so the PDF numbers the rows of an environment that is not starred, and their references, the same way. A label on the whole environment is not written to the export, and neither is the `\label` of an environment with a single row, which counts as a label on the whole environment.
 
 (referencing-equations)=
 
