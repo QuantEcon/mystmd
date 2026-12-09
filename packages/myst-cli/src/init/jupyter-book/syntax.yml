@@ -2092,7 +2092,7 @@ cases:
       :::
 
       ```{contents}
-      :depth: " 2 "
+      :depth: "2"
       ```
     result: |
       ```{contents}
@@ -2112,7 +2112,7 @@ cases:
       :::
 
       ```{contents}
-      :depth: " 1 "
+      :depth: 1
       ```
   - title: A contents depth of 1, and a contents without a depth, are left alone
     source: |
@@ -2134,11 +2134,11 @@ cases:
     failures:
       - line: 2
         rule: contents-depth
-        message: depth "3" cannot be converted
+        message: 'only a depth of 2 has a decided mystmd equivalent'
       - line: 6
         rule: contents-depth
-        message: depth "two" cannot be converted
-  - title: A local contents with a depth other than 1 fails, since its depth counts as mystmd's does
+        message: 'depth "two" cannot be converted: it is not a whole number'
+  - title: A local contents is left alone, since its depth already counts as mystmd's does
     source: |
       ```{contents}
       :local:
@@ -2148,13 +2148,16 @@ cases:
       ```{contents}
       ---
       local: true
-      depth: 1
+      depth: 3
       ---
       ```
-    failures:
+    skips:
       - line: 3
         rule: contents-depth
-        message: has local and depth 2
+        message: has local
+      - line: 9
+        rule: contents-depth
+        message: has local
   # mystnb-figure
   - title: A mystnb figure caption and name become the cell's caption and label
     source: |
