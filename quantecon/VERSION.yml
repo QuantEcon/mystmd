@@ -50,9 +50,9 @@
 # Doing steps 1–3 in this order means anyone who `cat`s VERSION.yml at tag
 # `qe-v<N+1>` sees a self-consistent file (qe_version matches the tag).
 
-qe_version: qe-v15
-upstream_base: 1.13.0
-upstream_commit: 1a09ee32
+qe_version: qe-v16
+upstream_base: 1.15.0
+upstream_commit: 171a7ff3
 
 merged_features:
   - id: 1
@@ -166,3 +166,24 @@ merged_features:
     local_pr: 128
     merge_sha: e92e08f3
     tag: qe-v12
+
+  - id: 17
+    name: embed-removed-output
+    description: An embed of a code cell shows the cell's output even when the cell has remove-output, and a single-cell embed unfolds a hide-output output, so a figure that embeds a cell shows its output once, where the figure is placed
+    local_pr: 155
+    merge_sha: bc431c84
+    tag: qe-v16
+
+  - id: 18
+    name: post-sync-tidy
+    description: A fancy ordered task list gets one class attribute (the delimiter class joins className) and the list handler no longer overwrites the node's data; myst-to-ipynb's dependency floors raised to the unified 11 releases and its unused dependencies dropped
+    local_pr: 164
+    merge_sha: a5e906a1
+    tag: qe-v16
+
+  - id: 19
+    name: myst-upgrade
+    description: The myst upgrade subcommand, a non-interactive Jupyter Book 1 to mystmd syntax upgrade (doc links, citations, label links, only, scale, youtube, proof kinds, the any role, the bibliography argument, hide-output and no-execute, the notebook header, mystnb figures, glued figures, raw HTML tables and iframes) that fails with file and line on anything it cannot convert; myst init on a legacy Jupyter Book runs the same code and writes nothing when a rule fails
+    local_pr: 154
+    merge_sha: ddbecc5a
+    tag: qe-v16
