@@ -164,6 +164,26 @@ This figure has been included from [](./interactive-notebooks.ipynb) and can be 
 
 By default, the figure removes the code, to keep the code you can add `:remove-input: false` to your directive.
 
+(embed-removed-output)=
+
+### Show an output that is hidden on its own page
+
+An embed shows the output of the cell it embeds, even when the cell's own page removes that output with the `remove-output` tag or folds it with `hide-output`: where it is embedded, the output is shown, and open. So a cell can keep its output off its own page and show it once, where a figure places it:
+
+````markdown
+```{code-cell} python
+:label: my-plot
+:tags: [remove-output]
+plt.plot([1, 2, 3]);
+```
+
+```{figure} #my-plot
+A plot, shown only here.
+```
+````
+
+This holds for an embed of a single cell or output, with a figure, the `![](#label)` short-hand or the {myst:directive}`embed` directive. An {myst:directive}`embed` with `:remove-output: true` still leaves the output out, removed code and removed cells stay removed, and an embed of a whole page or section shows its cells as their own page does.
+
 ### Placeholder Content
 
 It is possible that the Jupyter output may not work without computation, or you want to have a different figure in your static outputs. This is common if you are using interactive widgets, which only work when there is an active Jupyter kernel attached to the page. To create a placeholder image, add the option in the directive.
