@@ -187,6 +187,9 @@ upstream_candidates:
       - sha: 1fd33e3f
         local_pr: 50
         title: "Fancy ordered lists: alphabetic, roman, and parenthesized markers"
+      - sha: a5e906a1
+        local_pr: 164
+        title: "One class attribute on a fancy ordered task list"
     depends_on: []
     upstream:
       issue: null
@@ -198,6 +201,16 @@ upstream_candidates:
       upstream story pairs naturally with a small jupyter-book/myst-theme
       PR mapping list `style` to the <ol type> attribute (tracked in
       QuantEcon/mystmd#51) — mention it in the upstream PR description.
+
+      a5e906a1 changes the list handler in packages/myst-to-html/src/schema.ts
+      (and its tests) so a fancy ordered task list gets one class attribute.
+      The same squash also carries fork-only myst-to-ipynb and bun.lock
+      changes, so do NOT cherry-pick it: port only its myst-to-html part,
+      with `git checkout a5e906a1 -- packages/myst-to-html/src/schema.ts
+      packages/myst-to-html/tests/html.spec.ts` on the upstream branch,
+      then commit. Since upstream's move to unified 11
+      (jupyter-book/mystmd#3107), 1fd33e3f no longer replays cleanly on
+      schema.ts either, so the fancy-lists port is a manual pass there.
 
   - id: cite-code-span
     title: Citation scanner respects inline code-span boundaries
@@ -439,3 +452,66 @@ upstream_candidates:
       that rationale, and note that the same wiring already switches off
       `$^2$` and `$_2$` — the very examples the transform was kept for — so
       the surviving number default was not deliberately calibrated.
+
+  - id: embed-removed-output
+    title: An embed of a code cell shows its removed output
+    type: feature
+    description: |
+      Embedding a code cell ({embed}, or a figure whose content is a
+      cell label) copied the cell's remove-output visibility, so the
+      embedded output was hidden wherever it was placed. The embed now
+      shows the output, and a single-cell embed unfolds a hide-output
+      output, so a cell can be hidden on the page and its output shown
+      once in a figure. Section and page embeds are unchanged.
+    status: pending
+    commits:
+      - sha: bc431c84
+        local_pr: 155
+        title: "An embed of a cell shows its removed output"
+    depends_on: []
+    upstream:
+      issue: null
+      pr: null
+      branch: null
+      merged_sha: null
+    notes: |
+      Touches packages/myst-cli/src/transforms/embed.ts and outputs.ts
+      (and process/mdast.ts), which match upstream's apart from this
+      change. The myst-upgrade candidate depends on it: its glued-figure
+      rule tags a display=False cell remove-output and embeds it.
+
+  - id: myst-upgrade
+    title: myst upgrade, a non-interactive Jupyter Book 1 syntax upgrade
+    type: feature
+    description: |
+      A `myst upgrade` subcommand that runs the Jupyter Book 1 syntax
+      upgrade `myst init` offers, without prompting, with --syntax-only,
+      --dry-run and a JSON --report, and grows its rules into the
+      Jupyter Book 1 to mystmd migration tool: doc links, citations,
+      label links, {only}, :scale:, {youtube}, proof kinds, {any}, the
+      bibliography argument, :hide-output: and no-execute, the notebook
+      header, mystnb figures, glued figures, and raw HTML tables and
+      iframes. A construct a rule recognises but cannot convert fails,
+      naming file and line, and nothing is written; myst init does the
+      same. mystmd's own parser decides which lines are code.
+    status: pending
+    commits:
+      - sha: ddbecc5a
+        local_pr: 154
+        title: "myst upgrade: a non-interactive Jupyter Book 1 to mystmd syntax upgrade (#152, #153 and #154 as one)"
+    depends_on: [embed-removed-output]
+    upstream:
+      issue: null
+      pr: null
+      branch: null
+      merged_sha: null
+    notes: |
+      Specified by fork issue QuantEcon/mystmd#120 (its rule catalogue
+      and acceptance criteria), with the maintainer's decisions in the
+      #152 decision record (D1-D4) and later choices recorded in #154's
+      description. The rules extend upstream's existing upgradeContent
+      pipeline (packages/myst-cli/src/init/jupyter-book). The notebook
+      header rule assumes a myst_to_ipynb.header setting (QuantEcon/mystmd#108)
+      that is not implemented yet. Upstream's markdown-it-myst shifts
+      positions after a --- line in a directive body; the upgrade works
+      around it, and the defect itself is for a fork issue.
