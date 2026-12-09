@@ -238,6 +238,10 @@ describe('tagReferenceText (#84)', () => {
     ['a---b', 'a\u2014b'],
     ['(a) and (b)', '(a) and (b)'],
     ['\\mbox { x }', 'x'],
+    ['\\textbf{B}', 'B'],
+    ['R\\&D', 'R&D'],
+    ['a\\!b', 'ab'],
+    ['(x)\\ ', 'x'],
   ])('%s gives "%s"', (tag, text) => {
     expect(tagReferenceText(tag)).toBe(text);
   });
@@ -278,6 +282,29 @@ describe('labelled starred environments and tag references (#83, #84)', () => {
     expect(base1.enumerator).toBe('2');
     // The labels are still targets
     expect(state.getTarget('eq-star-outer')).toBeDefined();
+  });
+  test('a labelled single-row starred environment with a tag is referred to by its tag', () => {
+    const file = new VFile();
+    const tree = u('root', [
+      u('math', {
+        value: '\\begin{align*}\ng &= h \\tag{X}\\label{eq-x}\n\\end{align*}',
+      }),
+      u('math', {
+        value: '\\begin{gather*}\nk = l \\tag*{(G)}\n\\end{gather*}',
+        identifier: 'eq-g',
+        label: 'eq-g',
+      }),
+      u('math', { value: '\\begin{align*}\nm &= n \\tag{Y}\n\\end{align*}' }),
+      u('math', { value: 'z = 1', identifier: 'eq-next', label: 'eq-next' }),
+    ]) as any;
+    mathLabelTransform(tree, file);
+    const state = new ReferenceState('page.md', { vfile: file, frontmatter: {} as any });
+    enumerateTargetsTransform(tree, { state });
+    expect(state.getTarget('eq-x')?.node.enumerator).toBe('X');
+    expect(state.getTarget('eq-g')?.node.enumerator).toBe('G');
+    // Unlabelled, a tagged starred row needs no reference text
+    expect((tree.children as any[])[2].enumerated).toBe(false);
+    expect(state.getTarget('eq-next')?.node.enumerator).toBe('1');
   });
   test('an explicit enumerated: true still numbers a starred environment', () => {
     const file = new VFile();

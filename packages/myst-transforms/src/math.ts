@@ -130,10 +130,12 @@ function extractMathRows(file: VFile, node: Math) {
     }
     if (
       node.enumerated == null &&
-      (info.starred || (row.nonumber && !node.identifier && !row.identifier))
+      ((info.starred && !(row.tag && node.identifier)) ||
+        (row.nonumber && !node.identifier && !row.identifier))
     ) {
-      // amsmath: starred environments are unnumbered, labelled or not (#83);
-      // so are \nonumber rows
+      // amsmath: starred environments are unnumbered, labelled or not (#83),
+      // but a labelled \tag is still what references show; so are \nonumber
+      // rows
       node.enumerated = false;
     } else if (row.tag && !(node as any).enumerator) {
       // amsmath: \tag replaces the number without advancing the counter

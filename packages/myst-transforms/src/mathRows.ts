@@ -187,16 +187,21 @@ export function scanMathRows(value: string): ScannedMathRows | undefined {
  * The text a `\tag{...}` gives references to its equation
  *
  * The tag's TeX still draws the equation's own label; this is what `{eq}`
- * and other references show, as plain text inside the `(%s)` template. Text
- * wrappers (`\text{}`, `\textrm{}`, `\mathrm{}`, `\textup{}`, `\textnormal{}`,
- * `\mbox{}`) are unwrapped, one level of enclosing parentheses is dropped (so
- * `\tag*{(budget)}` is referred to as "(budget)", not "((budget))"), and
- * spacing commands and dash ligatures become their characters. A tag that still
- * holds a control sequence, a brace or `$` afterwards is returned unchanged.
+ * and other references show, as plain text inside the `(%s)` template.
+ * Spacing commands, the escapes `\&`, `\%`, `\#` and `\_`, and dash ligatures
+ * become their characters; text and font wrappers (`\text{}`, `\textrm{}`,
+ * `\mathrm{}`, `\textbf{}`, `\emph{}` and similar) are unwrapped; and one level
+ * of enclosing parentheses is dropped (so `\tag*{(budget)}` is referred to as
+ * "(budget)", not "((budget))"). A tag that still holds a control sequence, a
+ * brace or `$` afterwards is returned unchanged.
  */
 export function tagReferenceText(tag: string): string {
-  let text = tag.trim();
-  const WRAPPER = /\\(?:text|textrm|mathrm|textup|textnormal|mbox)\s*\{([^{}]*)\}/g;
+  let text = tag
+    .replace(/\\!/g, '')
+    .replace(/\\(?:[ ,;:]|quad|qquad)/g, ' ')
+    .replace(/\\([&%#_])/g, '$1');
+  const WRAPPER =
+    /\\(?:text|textrm|mathrm|textup|textnormal|mbox|textbf|textit|emph|mathbf|mathit)\s*\{([^{}]*)\}/g;
   let previous: string | undefined;
   while (previous !== text) {
     previous = text;
@@ -218,7 +223,6 @@ export function tagReferenceText(tag: string): string {
     if (closesAtEnd) text = text.slice(1, -1).trim();
   }
   text = text
-    .replace(/\\(?:[ ,;:!]|quad|qquad)/g, ' ')
     .replace(/~/g, '\u00a0')
     .replace(/---/g, '\u2014')
     .replace(/--/g, '\u2013')
