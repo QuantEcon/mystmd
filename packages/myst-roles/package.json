@@ -1,6 +1,6 @@
 {
   "name": "myst-roles",
-  "version": "1.7.5",
+  "version": "1.8.1",
   "sideEffects": false,
   "license": "MIT",
   "description": "Default role definitions for MyST",
@@ -31,12 +31,12 @@
     "url": "https://github.com/jupyter-book/mystmd/issues"
   },
   "dependencies": {
-    "myst-common": "^1.10.2",
-    "myst-spec-ext": "^1.10.2"
+    "myst-common": "^1.13.0",
+    "myst-spec-ext": "^1.13.0"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "eslint": "^10.14.0",
-    "vfile": "^5.3.7"
+    "vfile": "^6.0.3"
   }
 }
