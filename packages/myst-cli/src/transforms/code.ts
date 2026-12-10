@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { GenericNode, GenericParent } from 'myst-common';
 import { NotebookCellTags, RuleId, fileError, fileWarn } from 'myst-common';
 import type { Image, Outputs } from 'myst-spec-ext';
@@ -5,10 +7,63 @@ import { select, selectAll } from 'unist-util-select';
 import yaml from 'js-yaml';
 import type { VFile } from 'vfile';
 import type { ISession } from '../session/types.js';
+import { watch } from '../store/reducers.js';
+import { getSourceFolder } from './links.js';
 
 // Note: There may be a space in between the "# |", which is introduced by `black` in python.
 const CELL_OPTION_PREFIX = /^#\s?\| /;
 const IPYTHON_MAGIC = /^%%/;
+
+/**
+ * Read the source of each code cell that names a file with `load`
+ *
+ * The `{code-cell}` directive keeps the path as `load` on its code node. The
+ * path is relative to the page (`file`), also for a cell in a file pulled in
+ * with `{include}`, or to the project root when it starts with `/`. The file's
+ * contents (with line endings made `\n` and a byte-order mark dropped) replace
+ * the cell's source, so they are shown and executed; the file becomes a
+ * dependency of the page. A file that cannot be read is an error, and the cell
+ * keeps its own source (usually none).
+ */
+export function loadCodeCellSources(
+  session: ISession,
+  file: string,
+  mdast: GenericParent,
+  vfile: VFile,
+) {
+  const blocks = selectAll('block', mdast) as GenericNode[];
+  blocks.forEach((block) => {
+    const nodes = (selectAll('code', block) as GenericNode[]).filter(
+      (node) => typeof node.load === 'string',
+    );
+    nodes.forEach((node) => {
+      const load = (node.load as string).trim();
+      delete node.load;
+      const fullFile = path.resolve(
+        path.join(getSourceFolder(load, file, session.sourcePath()), load),
+      );
+      let content: string;
+      try {
+        if (!fs.statSync(fullFile).isFile()) throw new Error('not a file');
+        content = fs.readFileSync(fullFile).toString();
+      } catch {
+        fileError(vfile, `code-cell "load" file not found: "${load}" (looked for ${fullFile})`, {
+          // The directive gives the code node its position
+          node,
+          ruleId: RuleId.codeCellLoads,
+        });
+        return;
+      }
+      session.store.dispatch(
+        watch.actions.addLocalDependency({ path: file, dependency: fullFile }),
+      );
+      node.value = content
+        .replace(/^\uFEFF/, '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/\s+$/, '');
+    });
+  });
+}
 
 /**
  * Parse metadata from code block using js-yaml

@@ -1,11 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { VFile } from 'vfile';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Session } from '../session';
+import { selectFileDependencies } from '../store/selectors';
 import {
   liftCodeMetadataToBlock,
   metadataFromCode,
   propagateBlockDataToCode,
   checkMetaTags,
+  loadCodeCellSources,
 } from './code';
 
 describe('metadataFromCode', () => {
@@ -355,6 +360,93 @@ describe('propagateBlockDataToCode', () => {
     propagateBlockDataToCode(new Session(), new VFile(), mdast);
     expect(mdast.children.length).toEqual(1);
     expect(mdast.children[0].children.length).toEqual(1);
+  });
+});
+
+describe('loadCodeCellSources', () => {
+  const roots: string[] = [];
+  afterEach(() => {
+    for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+  });
+  function setup() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'code-load-'));
+    roots.push(root);
+    fs.mkdirSync(path.join(root, 'lectures', '_static'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, 'lectures', '_static', 'model.py'),
+      'def f(x):\n    return x\n\n',
+    );
+    fs.writeFileSync(
+      path.join(root, 'lectures', '_static', 'crlf.py'),
+      '\uFEFFa = 1\r\nb = 2\rc = 3\r\n',
+    );
+    fs.writeFileSync(path.join(root, 'shared.py'), 'SHARED = 1\n');
+    const session = new Session();
+    (session as any).sourcePath = () => root;
+    return { root, session, page: path.join(root, 'lectures', 'page.md') };
+  }
+  const tree = (...codes: any[]): any => ({
+    type: 'root',
+    children: codes.map((code) => ({ type: 'block', children: [{ type: 'code', ...code }] })),
+  });
+  const codeOf = (mdast: any, i: number) => mdast.children[i].children[0];
+
+  it('replaces the source with the file, relative to the page or to the project root', () => {
+    const { session, page } = setup();
+    const mdast = tree(
+      { value: '', load: '_static/model.py' },
+      { value: '', load: '/shared.py' },
+      { value: 'untouched = 1' },
+    );
+    const vfile = new VFile();
+    loadCodeCellSources(session, page, mdast, vfile);
+    expect(codeOf(mdast, 0).value).toBe('def f(x):\n    return x');
+    expect(codeOf(mdast, 1).value).toBe('SHARED = 1');
+    expect(codeOf(mdast, 2).value).toBe('untouched = 1');
+    expect(codeOf(mdast, 0).load).toBeUndefined();
+    expect(vfile.messages).toEqual([]);
+  });
+  it('replaces a body too', () => {
+    const { session, page } = setup();
+    const mdast = tree({ value: 'x = 1', load: '_static/model.py' });
+    loadCodeCellSources(session, page, mdast, new VFile());
+    expect(codeOf(mdast, 0).value).toBe('def f(x):\n    return x');
+  });
+  it('makes line endings \\n and drops a byte-order mark', () => {
+    const { session, page } = setup();
+    const mdast = tree({ value: '', load: '_static/crlf.py' });
+    loadCodeCellSources(session, page, mdast, new VFile());
+    expect(codeOf(mdast, 0).value).toBe('a = 1\nb = 2\nc = 3');
+  });
+  it('records the file as a dependency of the page', () => {
+    const { root, session, page } = setup();
+    loadCodeCellSources(session, page, tree({ value: '', load: '_static/model.py' }), new VFile());
+    expect(selectFileDependencies(session.store.getState(), page)).toEqual([
+      path.join(root, 'lectures', '_static', 'model.py'),
+    ]);
+  });
+  it('is an error naming the file when it is missing or a folder, and the cell keeps its source; // is the project root', () => {
+    const { session, page } = setup();
+    const mdast = tree(
+      {
+        value: '',
+        load: '_static/missing.py',
+        position: { start: { line: 7, column: 1 }, end: { line: 9, column: 4 } },
+      },
+      { value: 'y = 2', load: '_static' },
+      // A doubled slash still means the project root, not the file system's
+      { value: '', load: '//shared.py' },
+    );
+    const vfile = new VFile();
+    loadCodeCellSources(session, page, mdast, vfile);
+    expect(codeOf(mdast, 0).value).toBe('');
+    expect(codeOf(mdast, 1).value).toBe('y = 2');
+    expect(codeOf(mdast, 2).value).toBe('SHARED = 1');
+    expect(vfile.messages.map((m) => m.ruleId)).toEqual(['code-cell-loads', 'code-cell-loads']);
+    expect(vfile.messages[0].message).toContain('_static/missing.py');
+    // The error points at the code node's position, which the directive sets
+    expect(vfile.messages[0].line).toBe(7);
+    expect(vfile.messages[0].fatal).toBe(true);
   });
 });
 

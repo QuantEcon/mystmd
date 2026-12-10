@@ -236,6 +236,10 @@ export const codeCellDirective: DirectiveSpec = {
       type: 'myst',
       doc: 'A parsed caption for the code output.',
     },
+    load: {
+      type: String,
+      doc: 'A file whose contents become the source of the cell, shown and executed. The path is relative to the page, or to the project root if it starts with `/`.',
+    },
     alt: {
       type: String,
       doc: 'Alternative text for the image outputs of the cell.',
@@ -262,6 +266,28 @@ export const codeCellDirective: DirectiveSpec = {
       value: (data.body ?? '') as string,
       ...getCodeBlockOptions(data, vfile),
     };
+    // YAML `load: ""` and `load:` never reach `data.options`; the directive node still has them
+    const rawOptions = (data.node as GenericNode).options as Record<string, unknown> | undefined;
+    const loadGiven = data.options?.load !== undefined || rawOptions?.load !== undefined;
+    if (loadGiven && !String(data.options?.load ?? '').trim()) {
+      fileError(vfile, 'code-cell "load" option names no file', {
+        node: data.node,
+        ruleId: RuleId.codeCellLoads,
+      });
+    } else if (data.options?.load) {
+      // Read in myst-cli (`loadCodeCellSources`), which has the file system; the
+      // position lets an error there point at the cell's line
+      (code as GenericNode).load = data.options.load;
+      // A copy: a parser that shifts positions in place must not shift this one twice
+      const position = (data.node as GenericNode).position;
+      if (position) (code as GenericNode).position = structuredClone(position);
+      if (code.value.trim()) {
+        fileWarn(vfile, 'code-cell has both a body and a "load" file: the file replaces the body', {
+          node: data.node,
+          ruleId: RuleId.codeCellLoads,
+        });
+      }
+    }
     const outputs = {
       type: 'outputs',
       id: nanoid(),

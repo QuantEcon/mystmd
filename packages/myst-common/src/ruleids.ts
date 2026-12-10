@@ -90,6 +90,7 @@ export enum RuleId {
   codeMetatagsValid = 'code-metatags-valid',
   codeLangDefined = 'code-lang-defined',
   codeMetadataLoads = 'code-metadata-loads',
+  codeCellLoads = 'code-cell-loads',
   inlineCodeMalformed = 'inline-code-malformed',
   inlineExpressionRenders = 'inline-expression-renders',
   // Static file rules
@@ -210,6 +211,7 @@ export const RULE_ID_DESCRIPTIONS: Record<RuleId, string> = {
   [RuleId.codeMetatagsValid]: 'Code cell tags are valid',
   [RuleId.codeLangDefined]: 'Code block has a language specified',
   [RuleId.codeMetadataLoads]: 'Code metadata loads successfully',
+  [RuleId.codeCellLoads]: 'Code cell source file given with `load` is read successfully',
   [RuleId.inlineCodeMalformed]: 'Inline code has either value or children but not both',
   [RuleId.inlineExpressionRenders]: 'Inline expression evaluates successfully',
   // Static file rules
