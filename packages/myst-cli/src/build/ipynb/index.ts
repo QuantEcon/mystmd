@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import mime from 'mime-types';
-import { tic, writeFileToFolder } from 'myst-cli-utils';
+import { isUrl, tic, writeFileToFolder } from 'myst-cli-utils';
+import type { GenericNode, GenericParent } from 'myst-common';
 import { FRONTMATTER_ALIASES, PAGE_FRONTMATTER_KEYS } from 'myst-frontmatter';
 import { writeIpynb } from 'myst-to-ipynb';
 import type { IpynbOptions, ImageData } from 'myst-to-ipynb';
@@ -11,6 +12,7 @@ import { VFile } from 'vfile';
 import { finalizeMdast } from '../../process/mdast.js';
 import type { ISession } from '../../session/types.js';
 import { logMessagesFromVFile } from '../../utils/logging.js';
+import { transformImagesToDisk } from '../../transforms/images.js';
 import { KNOWN_IMAGE_EXTENSIONS } from '../../utils/resolveExtension.js';
 import type { ExportWithOutput, ExportFnOptions } from '../types.js';
 import { cleanOutput } from '../utils/cleanOutput.js';
@@ -39,8 +41,9 @@ export async function runIpynbExport(
     ],
     execute,
   });
+  const imageWriteFolder = path.join(path.dirname(output), 'files');
   await finalizeMdast(session, mdast, frontmatter, article.file, {
-    imageWriteFolder: path.join(path.dirname(output), 'files'),
+    imageWriteFolder,
     imageAltOutputFolder: 'files/',
     imageExtensions: KNOWN_IMAGE_EXTENSIONS,
     simplifyFigures: false,
@@ -65,12 +68,48 @@ export async function runIpynbExport(
       article.file,
       path.dirname(output),
     );
+  } else {
+    await copyLocalImages(session, mdast, article.file, imageWriteFolder);
   }
   const mdOut = writeIpynb(vfile, mdast as any, frontmatter, ipynbOpts);
   logMessagesFromVFile(session, mdOut);
   session.log.info(toc(`📓 Exported IPYNB in %s, copying to ${output}`));
   writeFileToFolder(output, mdOut.result as string);
   return { tempFolders: [] };
+}
+
+/**
+ * Copy the page's local images into the export's `files/` folder, the folder the
+ * images made from outputs are written to, and point the images at the copies.
+ *
+ * The notebook is written away from the page, so an image's path relative to the
+ * page leads nowhere from the notebook. Remote images and `data:` URLs resolve
+ * from anywhere, and an image already in the export folder needs no copy; both
+ * are left as they are.
+ */
+export async function copyLocalImages(
+  session: ISession,
+  mdast: GenericParent,
+  sourceFile: string,
+  imageWriteFolder: string,
+) {
+  const exportFolder = path.dirname(imageWriteFolder);
+  await transformImagesToDisk(session, mdast, sourceFile, imageWriteFolder, {
+    altOutputFolder: 'files/',
+    filter: (image) => {
+      const url: string = image.urlSource || image.url;
+      if (!url || isUrl(url) || url.startsWith('data:')) return false;
+      const sourceFolder = getSourceFolder(url, sourceFile, session.sourcePath());
+      // A missing image is kept, so that the copy reports it
+      return (
+        fs.existsSync(path.join(sourceFolder, url)) || !fs.existsSync(path.join(exportFolder, url))
+      );
+    },
+  });
+  // The Markdown writer writes a figure's `urlSource` rather than its `url`
+  (selectAll('image', mdast) as GenericNode[]).forEach((image) => {
+    if (image.urlSource) image.urlSource = image.url;
+  });
 }
 
 /**
