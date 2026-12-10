@@ -217,6 +217,24 @@ print(phrase)
 
 You can also use {myst:directive}`code.lineno-start` to start numbering from a specific line, and {myst:directive}`code.filename` to display a filename.
 
+(code-cell:load)=
+
+### Load a code cell's source from a file
+
+The `load` option reads the cell's source from a file, so a long helper module can live in its own `.py` file and still appear, and run, as one cell of the page. The path is relative to the page, also for a cell in a file pulled in with {myst:directive}`include`, or to the project root when it starts with `/` (in MyST-NB, a leading `/` is a path on the file system).
+
+````
+```{code-cell} python
+:load: helpers/model.py
+```
+
+```{code-cell} python
+model = Model(beta=0.96)
+```
+````
+
+The file's contents are shown as the cell's source and executed, so the cells after it can use what it defines. As in a cell's own body, `#|` option lines at the top of the file are read as the cell's options. A cell with `load` should have no body: the file replaces it, with a warning. A `load` that names no file, or a file that cannot be read, is an error (`code-cell-loads`). When you run `myst start`, changing a loaded file inside the project rebuilds the site.
+
 (myst:inline-expressions)=
 
 ## Inline expressions with the {myst:role}`eval` role

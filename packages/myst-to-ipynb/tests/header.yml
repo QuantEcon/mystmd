@@ -1,0 +1,178 @@
+title: myst-to-ipynb notebook header
+cases:
+  - title: header becomes the first cell, verbatim
+    options:
+      header: |
+        <div id="qe-notebook-header" align="right" style="text-align:right;">
+                <a href="https://quantecon.org/" title="quantecon.org">
+                        <img style="width:250px;display:inline;" width="250px" src="https://assets.quantecon.org/img/qe-menubar-logo.svg" alt="QuantEcon">
+                </a>
+        </div>
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: heading
+              depth: 1
+              children:
+                - type: text
+                  value: Title
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "<div id=\"qe-notebook-header\" align=\"right\" style=\"text-align:right;\">\n"
+            - "        <a href=\"https://quantecon.org/\" title=\"quantecon.org\">\n"
+            - "                <img style=\"width:250px;display:inline;\" width=\"250px\" src=\"https://assets.quantecon.org/img/qe-menubar-logo.svg\" alt=\"QuantEcon\">\n"
+            - "        </a>\n"
+            - "</div>\n"
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "# Title"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+  - title: header before a leading code cell
+    options:
+      header: A header
+    mdast:
+      type: root
+      children:
+        - type: block
+          kind: notebook-code
+          children:
+            - type: code
+              lang: python
+              value: print(1)
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "A header"
+        - cell_type: code
+          execution_count: null
+          metadata: {}
+          outputs: []
+          source:
+            - print(1)
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+  - title: header is not converted in commonmark mode
+    options:
+      markdown: commonmark
+      header: "**Bold** and {cite}`key` and <b>html</b>"
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: paragraph
+              children:
+                - type: text
+                  value: Body
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "**Bold** and {cite}`key` and <b>html</b>"
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - Body
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+  - title: header image stays a URL with attachments
+    options:
+      images: attachment
+      imageData:
+        logo.png:
+          mime: image/png
+          data: iVBORw0KGgo=
+      header: "![logo](logo.png)"
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: paragraph
+              children:
+                - type: image
+                  url: logo.png
+                  alt: logo
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![logo](logo.png)"
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![logo](attachment:logo.png)"
+          attachments:
+            logo.png:
+              image/png: iVBORw0KGgo=
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+  - title: empty header adds no cell
+    options:
+      header: ''
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: paragraph
+              children:
+                - type: text
+                  value: Body
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - Body
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+  - title: blank header adds no cell
+    options:
+      header: "  \n"
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: paragraph
+              children:
+                - type: text
+                  value: Body
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - Body
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2

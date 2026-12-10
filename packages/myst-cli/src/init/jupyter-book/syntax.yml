@@ -2055,6 +2055,138 @@ cases:
       <table><tr><td>a</td></tr></table>
 
       ::::
+  # contents-depth
+  - title: A contents depth of 2 becomes 1
+    source: |
+      # Kalman filter
+
+      ```{contents} Contents
+      :depth: 2
+      ```
+
+      ## Overview
+    result: |
+      # Kalman filter
+
+      ```{contents} Contents
+      :depth: 1
+      ```
+
+      ## Overview
+  - title: A contents depth of 2 in a YAML option block, quoted, with a comment, or in a colon fence becomes 1
+    source: |
+      ```{contents}
+      ---
+      depth: '2'
+      ---
+      ```
+
+      ```{contents}
+      ---
+      depth: 2  # two levels
+      ---
+      ```
+
+      :::{contents} Contents
+      :depth:2
+      :::
+
+      ```{contents}
+      :depth: "2"
+      ```
+    result: |
+      ```{contents}
+      ---
+      depth: '1'
+      ---
+      ```
+
+      ```{contents}
+      ---
+      depth: 1  # two levels
+      ---
+      ```
+
+      :::{contents} Contents
+      :depth:1
+      :::
+
+      ```{contents}
+      :depth: 1
+      ```
+  - title: A contents depth written as +2, 02 or quoted with spaces becomes 1
+    source: |
+      ```{contents}
+      :depth: +2
+      ```
+
+      ```{contents}
+      :depth: " 2 "
+      ```
+
+      ```{contents}
+      ---
+      depth: 02
+      ---
+      ```
+    result: |
+      ```{contents}
+      :depth: 1
+      ```
+
+      ```{contents}
+      :depth: 1
+      ```
+
+      ```{contents}
+      ---
+      depth: 1
+      ---
+      ```
+  - title: A contents depth of 1, and a contents without a depth, are left alone
+    source: |
+      ```{contents} Contents
+      :depth: 1
+      ```
+
+      ```{contents}
+      ```
+  - title: Any other contents depth fails
+    source: |
+      ```{contents} Contents
+      :depth: 3
+      ```
+
+      ```{contents}
+      :depth: two
+      ```
+    failures:
+      - line: 2
+        rule: contents-depth
+        message: 'only a depth of 2 has a decided mystmd equivalent'
+      - line: 6
+        rule: contents-depth
+        message: 'depth "two" cannot be converted: it is not a whole number'
+  - title: A local contents is left alone, since its depth already counts as mystmd's does
+    source: |
+      ```{contents}
+      :local:
+      :depth: 2
+      ```
+
+      ```{contents}
+      ---
+      local: true
+      depth: 3
+      ---
+      ```
+    skips:
+      - line: 3
+        rule: contents-depth
+        message: Keep local
+      - line: 9
+        rule: contents-depth
+        message: has local
   # mystnb-figure
   - title: A mystnb figure caption and name become the cell's caption and label
     source: |
@@ -2103,7 +2235,7 @@ cases:
       ---
       plt.show()
       ```
-  - title: A mystnb width or alt fails until the code cell has those options
+  - title: A mystnb figure width becomes the cell's width
     source: |
       ```{code-cell} ipython3
       ---
@@ -2115,12 +2247,63 @@ cases:
       ---
       plt.show()
       ```
-
+    result: |
+      ```{code-cell} ipython3
+      ---
+      label: fig-random-walk
+      caption: A Gaussian random walk
+      width: 500px
+      ---
+      plt.show()
+      ```
+  - title: A mystnb image alt and width become the cell's alt and width
+    source: |
       ```{code-cell} ipython3
       ---
       mystnb:
         image:
-          alt: Two sine waves
+          alt: 'Two sine waves: one damped'
+          width: 400px
+      tags: [hide-input]
+      ---
+      plt.show()
+      ```
+    result: |
+      ```{code-cell} ipython3
+      ---
+      width: 400px
+      alt: 'Two sine waves: one damped'
+      tags: [hide-input]
+      ---
+      plt.show()
+      ```
+  - title: A bare-number mystnb width is in pixels, and two equal widths give one
+    source: |
+      ```{code-cell} ipython3
+      ---
+      mystnb:
+        figure:
+          width: 500
+        image:
+          width: '500'
+      ---
+      plt.show()
+      ```
+    result: |
+      ```{code-cell} ipython3
+      ---
+      width: 500px
+      ---
+      plt.show()
+      ```
+  - title: Two different mystnb widths fail
+    source: |
+      ```{code-cell} ipython3
+      ---
+      mystnb:
+        figure:
+          width: 80%
+        image:
           width: 400px
       ---
       plt.show()
@@ -2128,10 +2311,36 @@ cases:
     failures:
       - line: 3
         rule: mystnb-figure
-        message: '#114'
-      - line: 14
+        message: figure.width (80%) and image.width (400px) differ
+  - title: A mystnb alt fails when the cell already has an alt
+    source: |
+      ```{code-cell} ipython3
+      ---
+      alt: A plot
+      mystnb:
+        image:
+          alt: Two sine waves
+      ---
+      plt.show()
+      ```
+    failures:
+      - line: 4
         rule: mystnb-figure
-        message: image.alt, image.width
+        message: already has alt
+  - title: An empty mystnb alt fails
+    source: |
+      ```{code-cell} ipython3
+      ---
+      mystnb:
+        image:
+          alt: ''
+      ---
+      plt.show()
+      ```
+    failures:
+      - line: 3
+        rule: mystnb-figure
+        message: image.alt cannot be converted
   - title: An unknown mystnb key fails
     source: |
       ```{code-cell} ipython3

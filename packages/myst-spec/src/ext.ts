@@ -354,6 +354,10 @@ export type Outputs = Node &
     visibility?: Visibility;
     scroll?: boolean;
     id?: string;
+    /** Alternative text for the image outputs, from the cell's `alt` */
+    alt?: string;
+    /** Width of the image outputs as a CSS length, from the cell's `width` */
+    width?: string;
   };
 
 export type Aside = Node &

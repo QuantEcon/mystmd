@@ -124,6 +124,29 @@ beamer
     - `true`: Add `\begin{frame}` environment for each block, delimited by `+++`, and enable presentation outline with block metadata `+++ {"outline":true}`
     - `false` (default): No extra `\begin{frame}` environment will be used
 
+(setting:myst_to_ipynb)=
+
+## Notebook Export Settings
+
+Adding an object of `myst_to_ipynb` to the settings controls what every [notebook export](./creating-notebooks.md) contains.
+
+(setting:myst_to_ipynb:header)=
+header
+: Markdown written as the first cell of every exported notebook, for example a logo that links to your site. The cell holds the string exactly as written: it is not parsed as MyST or converted to CommonMark (with `markdown: commonmark`), and an image in it stays a link (with `images: attachment`).
+
+    ```{code-block} yaml
+    :filename: myst.yml
+    project:
+      settings:
+        myst_to_ipynb:
+          header: |
+            <div align="right">
+              <a href="https://example.org/"><img width="200px" src="https://example.org/logo.svg" alt="Example"></a>
+            </div>
+    ```
+
+    Set in `myst.yml`, or in a file it `extends:`, it applies to every page. A page can switch it off with `header: ''` in its own frontmatter settings. A page that sets any `myst_to_ipynb` key replaces the project's whole `myst_to_ipynb` object.
+
 (setting:error_rules)=
 
 ## Error Rules

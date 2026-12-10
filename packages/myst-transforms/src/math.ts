@@ -9,7 +9,7 @@ import type { GenericParent } from 'myst-common';
 import { RuleId, copyNode, fileError, fileWarn, normalizeLabel } from 'myst-common';
 import type { PageFrontmatter } from 'myst-frontmatter';
 import { unnestTransform } from './unnest.js';
-import { buildRowTex, scanMathRows } from './mathRows.js';
+import { buildRowTex, scanMathRows, tagReferenceText } from './mathRows.js';
 
 const TRANSFORM_NAME = 'myst-transforms:math';
 
@@ -129,23 +129,25 @@ function extractMathRows(file: VFile, node: Math) {
       }
     }
     if (
-      (info.starred || row.nonumber) &&
       node.enumerated == null &&
-      !node.identifier &&
-      !row.identifier
+      ((info.starred && !(row.tag && node.identifier)) ||
+        (row.nonumber && !node.identifier && !row.identifier))
     ) {
-      // amsmath: starred environments and \nonumber rows are unnumbered
+      // amsmath: starred environments are unnumbered, labelled or not (#83),
+      // but a labelled \tag is still what references show; so are \nonumber
+      // rows
       node.enumerated = false;
     } else if (row.tag && !(node as any).enumerator) {
       // amsmath: \tag replaces the number without advancing the counter
-      (node as any).enumerator = row.tag;
+      (node as any).enumerator = tagReferenceText(row.tag);
     }
     return;
   }
   if (info.starred) {
     // Starred environments are unnumbered; rows only matter if they carry
-    // explicit tags or labels (amsmath allows \tag in starred forms).
-    if (node.enumerated == null && !node.identifier) node.enumerated = false;
+    // explicit tags or labels (amsmath allows \tag in starred forms). A label
+    // on the environment does not number it (#83).
+    if (node.enumerated == null) node.enumerated = false;
     if (!info.rows.some((row) => row.tag || row.identifier)) return;
   }
   node.rows = info;

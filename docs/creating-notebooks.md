@@ -127,3 +127,5 @@ This is useful for distributing notebooks, uploading to Google Colab, or sharing
   * `reference` (default), `attachment`
   * How to handle images — references or embedded attachments
 ```
+
+To open every exported notebook with the same cell, such as a logo header, set [`myst_to_ipynb.header`](#setting:myst_to_ipynb:header) in the project's settings.
