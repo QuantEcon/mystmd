@@ -41,6 +41,14 @@ function basename(url: string): string {
   return parts[parts.length - 1] || 'image';
 }
 
+function decodeName(name: string): string {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name; // Not percent-encoded, e.g. a file name with a literal `%`
+  }
+}
+
 /**
  * Scan markdown text for image references, replace matching URLs with
  * `attachment:<name>` references, and build the cell attachments object.
@@ -58,21 +66,26 @@ export function embedImagesAsAttachments(
   const attachments: Record<string, Record<string, string>> = {};
   const usedNames = new Set<string>();
 
-  // Match markdown image syntax: ![alt](url) and ![alt](url "title")
+  // Match markdown image syntax: ![alt](url) and ![alt](url "title"), where
+  // the url is raw, or in angle brackets (`<fig/my plot.png>`), which the
+  // writer uses for a url with whitespace. A title may hold escaped quotes.
   // Handles escaped brackets in alt text and escaped parentheses in URLs.
   // The escaped sequences (\] and \)) must appear BEFORE the single-char
   // alternatives so the regex engine matches them as pairs first.
-  const imgRegex = /!\[((?:\\\]|[^\]])*)\]\(((?:\\\)|[^)\s])+)(\s+"[^"]*")?\)/g;
+  const imgRegex =
+    /!\[((?:\\\]|[^\]])*)\]\((?:<((?:\\[<>]|[^<>\n])*)>|((?:\\\)|[^)\s])+))(\s+"(?:\\.|[^"\\])*")?\)/g;
 
-  const updatedMd = md.replace(imgRegex, (fullMatch, alt, url, title) => {
+  const updatedMd = md.replace(imgRegex, (fullMatch, alt, bracketedUrl, rawUrl, title) => {
     // Unescape markdown characters that mdast-util-to-markdown might have added
-    const unescapedUrl = url.replace(/\\([()[\]])/g, '$1');
+    const unescapedUrl = (bracketedUrl ?? rawUrl).replace(/\\([()<>[\]])/g, '$1');
 
     const data = imageData[unescapedUrl];
     if (!data) return fullMatch;
 
-    // Generate a unique attachment name from the basename
-    const base = basename(unescapedUrl);
+    // Generate a unique attachment name from the basename, decoded (`my%20plot.png`
+    // is `my plot.png`). Whitespace becomes `_`, as the name is written as a raw
+    // url, which can't hold whitespace.
+    const base = decodeName(basename(unescapedUrl)).replace(/\s+/g, '_');
     let name = base;
     let counter = 1;
     while (usedNames.has(name)) {
