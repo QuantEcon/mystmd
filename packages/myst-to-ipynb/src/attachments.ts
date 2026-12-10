@@ -83,9 +83,12 @@ export function embedImagesAsAttachments(
     if (!data) return fullMatch;
 
     // Generate a unique attachment name from the basename, decoded (`my%20plot.png`
-    // is `my plot.png`). Whitespace becomes `_`, as the name is written as a raw
-    // url, which can't hold whitespace.
-    const base = decodeName(basename(unescapedUrl)).replace(/\s+/g, '_');
+    // is `my plot.png`). Each run of characters other than ASCII letters, digits,
+    // `.`, `_` and `-` becomes `_`: the name is written as a raw url, which can't
+    // hold whitespace or an unmatched `)`, and renderers that percent-encode the
+    // url before looking the attachment up (nbconvert) wouldn't find `café.png`
+    // or `a<b>.png`. So `café.png` becomes `caf_.png`, and `img(1).png` `img_1_.png`.
+    const base = decodeName(basename(unescapedUrl)).replace(/[^A-Za-z0-9._-]+/g, '_');
     let name = base;
     let counter = 1;
     while (usedNames.has(name)) {
