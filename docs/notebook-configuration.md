@@ -110,3 +110,5 @@ print("This will show output with no input!")
 | `raises-exception` | Expect the code cell to raise an Exception (and continue execution)                                            |
 
 :::
+
+The `remove-output` and `hide-output` tags apply to the cell's own page: where the cell is embedded, for example in a figure, its output is shown. See [](#embed-removed-output).

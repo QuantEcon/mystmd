@@ -30,6 +30,8 @@ Or build all ipynb exports in the project:
 myst build --ipynb
 ```
 
+Each `{code-cell}` becomes a code cell, including one inside a gated exercise or solution, and the content between code cells becomes markdown cells. Code cells are exported with their source and without outputs. The notebook's `kernelspec` metadata comes from the page's `kernelspec` frontmatter.
+
 ## CommonMark markdown
 
 By default, exported notebooks use MyST markdown in their cells. If you need compatibility with environments that don't support MyST (vanilla Jupyter, Colab, etc.), set `markdown: commonmark`:
@@ -55,26 +57,34 @@ With `markdown: commonmark`, MyST-specific syntax is converted to plain CommonMa
 - * `` {math}`E=mc^2` `` roles
   * `$E=mc^2$` dollar math
 - * `$$` math blocks
-  * `$$...$$` (preserved)
-- * `:::{exercise}` directives
-  * **Exercise N** bold headers
+  * `$$...$$` (preserved), with a label kept after the closing `$$` as `(label)`
+- * `:::{exercise}` and `:::{solution}` directives
+  * **Exercise N** bold headers, and the solution's title in bold
 - * `:::{proof:theorem}` directives
   * **Theorem N** bold headers
 - * Figures with captions
   * `![alt](url)` with italic caption
+- * Tables with captions
+  * The table, with its caption in bold above it
 - * Tab sets
   * Bold tab titles with content
+- * Cards and grids
+  * The cards' content, with their titles in bold
+- * Dropdowns and asides
+  * `>` blockquotes
 - * `{image}` directives
   * `![alt](url)` images
+- * `{code}` directives
+  * Fenced code blocks
 - * `(label)=` targets
-  * Dropped (no CommonMark equivalent)
+  * Dropped (no CommonMark equivalent), so a link to the target no longer leads to it
 - * `% comments`
   * Dropped
 ```
 
 ## Embedding images as cell attachments
 
-By default, images in exported notebooks reference external files. To create fully self-contained notebooks with images embedded as base64 cell attachments, set `images: attachment`:
+By default, images in exported notebooks reference external files, with their paths as written in the source document, so the notebook shows them only where those paths lead to the files. To create fully self-contained notebooks with images embedded as base64 cell attachments, set `images: attachment`:
 
 ```{code-block} yaml
 :filename: my-document.md
@@ -89,9 +99,11 @@ exports:
 
 With `images: attachment`:
 - Local images are read from disk and base64-encoded
-- Image references become `![alt](attachment:filename.png)`
-- Each cell includes an `attachments` field with the image data
-- Remote images (http/https URLs) are left as references
+- Image references become `![alt](attachment:filename.png)`, keeping any image title
+- Each cell includes an `attachments` field with the image data; an image used twice in a cell is attached twice, the second time as `filename_1.png`
+- Remote images (http/https URLs) and `data:` URLs are left as references, and so is a local image that cannot be found
+
+Attachments are made for images written in Markdown image syntax, which is how `markdown: commonmark` writes figures and images, so use the two options together. With `markdown: myst`, figures and images are written as directives, and keep their paths.
 
 This is useful for distributing notebooks, uploading to Google Colab, or sharing via email where external image files may not be available.
 

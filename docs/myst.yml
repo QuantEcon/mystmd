@@ -141,6 +141,7 @@ project:
       children:
         - file: install-node.md
         - file: update-myst.md
+        - file: upgrade-jupyter-book.md
         - file: commonmark.md
         - file: syntax-overview.md
         - file: directives.md

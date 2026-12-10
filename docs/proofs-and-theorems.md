@@ -78,6 +78,20 @@ You can refer to a proof using the standard link syntax:
 You may also use the `{proof:ref}` role like: `` {proof:ref}`my-theorem` ``, which will replace the reference with the theorem number like so: {proof:ref}`my-theorem`. When an explicit text is provided, this caption will serve as the title of the reference. For example, ``{proof:ref}`Orthogonal-Projection-Theorem <my-theorem>` `` will produce: {proof:ref}`Orthogonal-Projection-Theorem <my-theorem>`.
 :::
 
+(numbering-proofs)=
+
+## Numbering Proofs
+
+Each proof kind is numbered on its own, so a page may have Theorem 1, Lemma 1 and Theorem 2. In the [numbering](#numbering) frontmatter, the kinds are named `proof:theorem`, `proof:lemma`, and so on. To number several kinds in one sequence, as `\newtheorem{lemma}[theorem]{Lemma}` does in $\LaTeX$, give them a [shared counter](#shared-counters):
+
+```yaml
+numbering:
+  proof:lemma:
+    counter: theorem
+```
+
+The page above would then have Theorem 1, Lemma 2 and Theorem 3. With [book numbering](#book-numbering), proofs are numbered within each chapter (Theorem 1.2), or within each section with `scope: section` (Theorem 1.1.2); set `scope` on `proof` to apply it to every proof kind.
+
 ## Hiding Proof Content
 
 To hide the directive, simply add `:class: dropdown` as a directive option.
@@ -96,7 +110,8 @@ This is an example of how to hide the content of a directive.
 
 ### Proofs
 
-````{myst}
+% Not a {myst} demo: a demo is rendered by the theme's own parser, which numbers a bare proof
+````markdown
 :::{proof}
 :label: full-proof
 Let $z$ be any other point in $S$ and use the fact that $S$ is a linear subspace to deduce
@@ -110,6 +125,19 @@ Let $z$ be any other point in $S$ and use the fact that $S$ is a linear subspace
 Hence $\| y - z \| \geq \| y - \hat y \|$, which completes the proof.
 :::
 ````
+
+:::{proof}
+:label: full-proof
+Let $z$ be any other point in $S$ and use the fact that $S$ is a linear subspace to deduce
+
+```{math}
+\| y - z \|^2
+= \| (y - \hat y) + (\hat y - z) \|^2
+= \| y - \hat y \|^2  + \| \hat y - z  \|^2
+```
+
+Hence $\| y - z \| \geq \| y - \hat y \|$, which completes the proof.
+:::
 
 _Source:_ Adapted from [QuantEcon](https://python-advanced.quantecon.org/orth_proj.html#The-Orthogonal-Projection-Theorem)
 

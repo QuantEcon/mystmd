@@ -98,7 +98,7 @@ You can label your equation with the standard `\label{my-equation}` that you wou
 The equation cross-referencing and numbering will work with the rest of your content.
 
 ```{warning}
-The label implementation does not yet work for `sub-equations` and may not work if you have more than one label.
+The label implementation does not yet work for `sub-equations`, and an equation takes a single label, except in `align`, `gather` and `alignat`, where each row can have its own (see [](#math-row-numbering)).
 ```
 
 (ams-environments)=
@@ -112,14 +112,14 @@ multline
 : variation equation, used for equations that don’t fit on a single line
 
 gather
-: a group of consecutive equations when there is no alignment desired among them
+: a group of consecutive equations when there is no alignment desired among them; each row is numbered, see [](#math-row-numbering)
 
 align
-: used for two or more equations when vertical alignment is desired
+: used for two or more equations when vertical alignment is desired; each row is numbered, see [](#math-row-numbering)
 : Note that `aligned` (i.e. with the `ed`) is **not** an AMS environment and only works inside of `\begin{equation}` or a math environment.
 
 alignat
-: allows the horizontal space between equations to be explicitly specified.
+: allows the horizontal space between equations to be explicitly specified; each row is numbered, see [](#math-row-numbering)
 
 flalign
 : stretches the space between the equation columns to the maximum possible width
@@ -132,6 +132,44 @@ eqnarray
 : eqnarray is another supported math environment, it is not part of amsmath, and it is better to use
 align or equation+split instead
 ````
+
+(math-row-numbering)=
+
+### Numbering the rows of an equation
+
+As in $\LaTeX$, each row of an `align`, `gather` or `alignat` environment takes its own equation number, and the rows stay aligned. On a row:
+
+- `\nonumber` or `\notag` leaves the row without a number (but an environment with a single row that also has a `\label` is still numbered);
+- `\tag{...}` shows its content in place of the number, without advancing the count, and a reference to the row shows the tag as plain text (`\text{...}` and similar unwrapped), or as written when other TeX remains, such as `\tag{\alpha}`;
+- `\label{...}` labels the row, so that a reference to the label shows that row's number.
+
+```markdown
+$$
+\begin{align}
+a &= b + c \label{row-first} \\
+  &= d \nonumber \\
+e &= f \tag{*} \\
+g &= h \label{row-last}
+\end{align}
+$$
+
+See [](#row-first) and [](#row-last).
+```
+
+renders as:
+
+$$
+\begin{align}
+a &= b + c \label{row-first} \\
+  &= d \nonumber \\
+e &= f \tag{*} \\
+g &= h \label{row-last}
+\end{align}
+$$
+
+See [](#row-first) and [](#row-last).
+
+A starred environment (`align*`, `gather*`, `alignat*`) is not numbered, even when it has a label, and neither are its rows; a `\tag{...}` still shows its mark on its row, and a reference to a labelled single row with its own `\tag` shows the tag. An environment that is not starred and has a single row is numbered as one equation. A label on the whole environment, such as the `label` option of a `math` directive, refers to its first numbered row. In $\LaTeX$ exports, the row labels of an environment with several rows are written to the export, so the PDF numbers the rows of an environment that is not starred, and their references, the same way. A label on the whole environment is not written to the export, and neither is the `\label` of an environment with a single row, which counts as a label on the whole environment.
 
 (referencing-equations)=
 

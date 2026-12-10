@@ -223,8 +223,6 @@ numbering:
 These will show up, for example, as `Section 1` and `Section 2.1`. To turn on all heading numbering, use `headings: true`.
 :::
 
-% TODO: We should support pandoc style unnumbered {-} and {.class, #id} syntax
-
 (header-numbering)=
 
 #### Header Numbering
@@ -253,6 +251,8 @@ numbering:
 * [](#my-section)
 * [](#my-section2)
 ```
+
+To leave a single heading unnumbered, without advancing the count for the headings after it, end it with `{.unnumbered}` (or `{-}`), for example `## Further Reading {.unnumbered}`. See [](#heading-attributes).
 
 (targeting-cells)=
 
@@ -342,7 +342,7 @@ numbering:
   headings: true
 ```
 
-Numbering may be used for `figure` as above, as well as `subfigure`, `equation`, `subequation`, `table`, `code`, `headings` (for all heading depths), and `heading_1` through `heading_6` (for modifying each depth separately).
+Numbering may be used for `figure` as above, as well as `subfigure`, `equation`, `subequation`, `table`, `code`, `headings` (for all heading depths), and `heading_1` through `heading_6` (for modifying each depth separately). For a book, `book`, `chapters`, `appendices` and `parts` are described in [](#book-numbering).
 
 ### Numbering Custom Content
 
@@ -374,12 +374,28 @@ numbering:
 
 If you want to control the numbering for a specific figure, you can use the {myst:directive}`figure.enumerator` option. This will give the figure a specific enumerator, and will not increment the counting for other figures. This is helpful if you want to explicitly count figure `2a` and then carry on counting figures as normal; alternatively you can take control of numbering entirely by setting {myst:directive}`figure.enumerator` on every figure.
 
-You may also redefine how the component will render when referenced in the text by specifying `template`. For this example, the figures on the page will start with `Figure 1` and when referenced in the text they will appear as "fig (1)"
+You may also redefine how the component is named by specifying `template`. The template is used both in the caption of a figure, table or code block and when it is referenced in the text: for this example, the figures on the page are captioned `fig (1):` and referenced as "fig (1)".
 
 ```yaml
 numbering:
   figure:
     template: fig (%s)
+```
+
+To count with letters or roman numerals, set `format` to `arabic` (1, 2, 3, the default), `alph` (a, b, c), `Alph` (A, B, C), `roman` (i, ii, iii) or `Roman` (I, II, III). For example, to number tables as Table I, Table II, …:
+
+```yaml
+numbering:
+  table:
+    format: Roman
+```
+
+For headings, `label` sets the text of a reference to the heading, and takes precedence over `template`. For example, with the following numbering, `[](#my-chapter)` to a numbered level-1 heading reads "Chapter 1" instead of "Section 1":
+
+```yaml
+numbering:
+  heading_1:
+    label: Chapter %s
 ```
 
 ### Continuous Numbering
@@ -442,3 +458,76 @@ numbering:
 ```
 
 For the example above, the numbering will change to: `1 - index.md`, `2 - section_a.md`, `3 - chapter_1.md`, `4 - chapter_2.md`, and `5 - section_b.md`.
+
+(book-numbering)=
+
+### Book Numbering
+
+For a book with chapters, appendices and parts, turn on book numbering in your `myst.yml`, and tag the groups of pages in the table of contents with their [book section](#toc-book-sections):
+
+```yaml
+project:
+  numbering:
+    book: true
+```
+
+Each page is then numbered by its section:
+
+chapters
+: Pages are numbered 1, 2, 3, …, continuing across parts. Their headings are numbered within the chapter (1.1, 1.2, …). A reference to the chapter by its label, the `label` in its frontmatter or a target such as `(intro)=` above `# Introduction`, reads "Chapter 1"; a link to the file, `[](./intro.md)`, shows its title.
+
+appendices
+: Pages are numbered A, B, C, …, starting again from A, and a reference to an appendix by its label reads "Appendix A".
+
+frontmatter and backmatter
+: Pages and their headings are not numbered.
+
+parts
+: A part is a divider in the navigation, titled `Part I — <title>`. Its pages are chapters.
+
+On a chapter or appendix page, figures, subfigures, equations, tables, code blocks, exercises and proofs are numbered with the page's number as a prefix (Figure 1.1, Theorem A.2), and each kind counts from 1 again on each page. On front and back matter pages they keep plain numbers. To keep one kind's numbers plain and continuous across the book instead, set `continue: true` for that kind.
+
+The `chapters`, `appendices` and `parts` entries of `numbering` change how their pages are labelled. `chapters` and `appendices` take `label` (default `Chapter %s` and `Appendix %s`), `format` (default `arabic` and `Alph`) and `enabled`; `parts` takes `label` (default `Part %s`) and `format` (default `Roman`). The `numbering` of a page still takes precedence over these.
+
+```yaml
+project:
+  numbering:
+    book: true
+    chapters:
+      label: Lecture %s
+    appendices:
+      format: roman
+      label: Annex %s
+```
+
+#### Numbering within sections with `scope`
+
+With book numbering, `scope` sets the heading level that prefixes a kind's numbers, and at which its count starts again. The default, `chapter`, numbers the theorems of chapter 1 as 1.1, 1.2, 1.3. With `section`, they are numbered 1.1.1, 1.1.2, 1.2.1, counting from 1 again in each section, as `\newtheorem{theorem}{Theorem}[section]` does in $\LaTeX$.
+
+```yaml
+project:
+  numbering:
+    book: true
+    proof:
+      scope: section
+    figure:
+      scope: section
+```
+
+`scope` takes `chapter`, `section`, `subsection`, `subsubsection`, or `heading_1` to `heading_6`. It can be set for a kind (`figure`, `proof:theorem`), or for `proof` to cover every proof kind; the setting for a kind wins. Setting `scope` also turns on numbering for the entry it is set on, so do not set it on `all`, which would number every heading and page title as well. A theorem before the first section of chapter 1 is numbered 1.0.1, and a heading that is [not numbered](#heading-attributes) does not start a new section.
+
+(shared-counters)=
+
+### Shared Counters
+
+A proof kind can share the counter of another proof kind, as `\newtheorem{lemma}[theorem]{Lemma}` does in $\LaTeX$, so that both are numbered in one sequence: Theorem 1, Lemma 2, Theorem 3.
+
+```yaml
+numbering:
+  proof:lemma:
+    counter: theorem
+  proof:corollary:
+    counter: theorem
+```
+
+The kind to share can be written `theorem` or `proof:theorem`. Each kind keeps its own name, while its number comes from the shared counter: `start`, `format`, `continue` and `scope` are read from the kind that owns the counter, and are ignored, with a warning, on a kind that shares it. A `counter` between kinds that are not both proof kinds, or one that forms a cycle, is ignored with a warning. Shared counters work with or without book numbering.
