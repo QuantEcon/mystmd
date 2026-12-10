@@ -37,6 +37,13 @@ export function optionEntries(lines: string[], block: Block) {
 }
 
 /**
+ * The value of an option, without a trailing YAML comment in a `---` block
+ */
+export function optionValue(value: string, yaml: boolean): string {
+  return yaml ? value.replace(/\s+#.*$/, '') : value;
+}
+
+/**
  * Remove and replace option lines of a block
  *
  * When no option is left, the whole option block goes, with its `---`

@@ -28,3 +28,17 @@ describe('Unexpected directive options', () => {
     expect((message as any)?.key).toBe('code-cell.cell_style');
   });
 });
+
+describe('code-cell alt and width', () => {
+  test('are options of the cell, kept in its data', () => {
+    const vfile = new VFile();
+    const mdast = mystParse(
+      '```{code-cell} python\n:alt: Two sine waves\n:width: 80%\n\nplot()\n```',
+      { vfile },
+    );
+    expect(vfile.messages.filter((m) => m.message.includes('unexpected option'))).toEqual([]);
+    const block = (mdast as any).children[0].children[0];
+    expect(block.type).toBe('block');
+    expect(block.data).toEqual({ alt: 'Two sine waves', width: '80%' });
+  });
+});

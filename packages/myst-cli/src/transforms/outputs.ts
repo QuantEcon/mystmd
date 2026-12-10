@@ -357,6 +357,9 @@ export function reduceOutputs(
               data: { type: 'output' },
               url: relativePath,
               urlSource: relativePath,
+              // The cell's `alt` and `width` options (see `propagateBlockDataToCode`)
+              ...(outputsNode.alt ? { alt: outputsNode.alt } : {}),
+              ...(outputsNode.width ? { width: outputsNode.width } : {}),
             };
           } else if (content_type === 'text/plain' && cache.$outputs[hash]) {
             const [content] = cache.$outputs[hash];
