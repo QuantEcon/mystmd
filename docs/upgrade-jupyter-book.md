@@ -102,12 +102,14 @@ The rules run in the order below, each on the document as the rules before it le
   * `{glue:figure} key` becomes a figure that embeds the output of the cell that glued it. See [](#myst-upgrade-glue).
 - * `image-scale`
   * `:scale: 50` or `:scale: 50%` on a `{figure}` or `{image}` becomes `:width: 50%`. Skips a scale beside a width (`width`, `w` or `figwidth`) or a height (`height` or `h`), a scale that is not a number, and a decimal one.
+- * `contents-depth`
+  * `{contents}` with `:depth: 2` becomes `:depth: 1`: Sphinx counts the page title as a level and mystmd counts from the first heading after the directive, so both list the page's sections. A depth of 1, and a `{contents}` without a depth, are left as they are. Skips a `{contents}` with `local`, whose depth already counts as mystmd's does (keep `local`, though mystmd warns about it). Fails on any other depth.
 - * `proof-kind`
   * A proof kind written with capitals, `{prf:Theorem}`, becomes `{prf:theorem}`. Skips a capitalized kind that is not a proof kind.
 - * `bibliography-argument`
   * `{bibliography} refs.bib` becomes `{bibliography}`: the bibliography files are listed in `project.bibliography` instead. Gives a notice when the project's bibliography is known and lacks a file the directive named.
 - * `mystnb-figure`
-  * In a `{code-cell}` with a YAML option block, `mystnb: figure: name` becomes `label` and `mystnb: figure: caption` becomes `caption`. Fails on `figure.width`, `image.width` and `image.alt` (a code cell has no option for them yet), on any other `mystnb` key, and on a cell that already has a label or a caption. Also fails on any `mystnb` metadata on a notebook's code cell, since a notebook's code cells are not rewritten.
+  * In a `{code-cell}` with a YAML option block, `mystnb: figure: name` becomes `label`, `figure: caption` becomes `caption`, `figure: width` and `image: width` become `width`, and `image: alt` becomes `alt` (see [](#code-cell:alt-width)). Fails on two different widths, an empty alt or a width that is not a length, any other `mystnb` key, and a cell that already has the option it would write. Also fails on any `mystnb` metadata on a notebook's code cell, since a notebook's code cells are not rewritten.
 - * `hide-output-false`
   * Deletes `:hide-output: false` (or `False`, `FALSE`, unquoted) from a code cell, where it has no effect. Fails on any other value: hide an output with the `hide-output` tag instead.
 - * `no-execute-tag`
@@ -221,6 +223,5 @@ If the configuration cannot be read (for example, `_toc.yml` is missing), `myst 
 
 - An admonition with a capitalized name (`{Note}`) or a Sphinx-style `{glossary}` inside a directive outside mystmd's core set, such as `{exercise}`, `{solution}`, a proof directive, `{tab-set}`/`{tab-item}`, `{card}` or `{grid}`, is neither converted nor reported. Check those by hand.
 - A notebook's code cells are not rewritten, so their `mystnb` metadata fails, and so does a `{glue:figure}` in a notebook.
-- `mystnb` figure widths and image alt text fail, since a code cell has no option for them yet.
 - An iframe always gets `:width: 100%`.
 - The upgrade checks syntax, not the result: build the project after upgrading, and check the warnings.

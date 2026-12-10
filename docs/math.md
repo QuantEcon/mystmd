@@ -140,7 +140,7 @@ align or equation+split instead
 As in $\LaTeX$, each row of an `align`, `gather` or `alignat` environment takes its own equation number, and the rows stay aligned. On a row:
 
 - `\nonumber` or `\notag` leaves the row without a number;
-- `\tag{...}` shows its content in place of the number, without advancing the count;
+- `\tag{...}` shows its content in place of the number, without advancing the count, and a reference to the row shows the tag as plain text (`\text{...}` and similar unwrapped);
 - `\label{...}` labels the row, so that a reference to the label shows that row's number.
 
 ```markdown
@@ -169,7 +169,7 @@ $$
 
 See [](#row-first) and [](#row-last).
 
-A starred environment (`align*`, `gather*`, `alignat*`) without a label is not numbered, and neither are the rows of a starred environment with several rows; a `\tag{...}` still shows its mark on its row. An environment that is not starred and has a single row is numbered as one equation. A label on the whole environment, such as the `label` option of a `math` directive, refers to its first numbered row. In $\LaTeX$ exports, the row labels of an environment with several rows are written to the export, so the PDF numbers the rows of an environment that is not starred, and their references, the same way. A label on the whole environment is not written to the export, and neither is the `\label` of an environment with a single row, which counts as a label on the whole environment.
+A starred environment (`align*`, `gather*`, `alignat*`) is not numbered, even when it has a label, and neither are its rows; a `\tag{...}` still shows its mark on its row, and a reference to a labelled single row with its own `\tag` shows the tag. An environment that is not starred and has a single row is numbered as one equation. A label on the whole environment, such as the `label` option of a `math` directive, refers to its first numbered row. In $\LaTeX$ exports, the row labels of an environment with several rows are written to the export, so the PDF numbers the rows of an environment that is not starred, and their references, the same way. A label on the whole environment is not written to the export, and neither is the `\label` of an environment with a single row, which counts as a label on the whole environment.
 
 (referencing-equations)=
 
