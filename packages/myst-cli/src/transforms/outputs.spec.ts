@@ -4,6 +4,10 @@ import { selectAll } from 'unist-util-select';
 import type { GenericParent } from 'myst-common';
 import { reduceOutputs, stringIsMatplotlibOutput, transformFilterOutputStreams } from './outputs';
 import { Session } from '../session/session';
+import { castSession } from '../session/cache';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 describe('reduceOutputs', () => {
   it('output with no data is removed', async () => {
@@ -179,6 +183,44 @@ describe('reduceOutputs', () => {
         },
       ],
     });
+  });
+  it('an image output takes the alt and width of its outputs node', async () => {
+    const session = new Session();
+    castSession(session).$outputs['abc123hash'] = [
+      'iVBORw0KGgo=',
+      { contentType: 'image/png', encoding: 'base64' },
+    ] as any;
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'reduce-outputs-'));
+    const output = (alt?: string, width?: string): any => ({
+      type: 'outputs',
+      id: 'o1',
+      ...(alt ? { alt } : {}),
+      ...(width ? { width } : {}),
+      children: [
+        {
+          type: 'output',
+          jupyter_data: {
+            output_type: 'display_data',
+            metadata: {},
+            data: { 'image/png': { content_type: 'image/png', hash: 'abc123hash' } },
+          },
+        },
+      ],
+    });
+    const mdast: any = {
+      type: 'root',
+      children: [
+        { type: 'block', children: [output('Two sine waves', '80%')] },
+        { type: 'block', children: [output()] },
+      ],
+    };
+    reduceOutputs(session, mdast, path.join(folder, 'page.md'), folder);
+    const images = selectAll('image', mdast) as any[];
+    expect(images).toHaveLength(2);
+    expect(images[0]).toMatchObject({ alt: 'Two sine waves', width: '80%' });
+    expect(images[1].alt).toBeUndefined();
+    expect(images[1].width).toBeUndefined();
+    fs.rmSync(folder, { recursive: true, force: true });
   });
   // // These tests now require file IO...
   // it('image output converts to image node', async () => {

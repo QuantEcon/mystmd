@@ -240,6 +240,14 @@ export const codeCellDirective: DirectiveSpec = {
       type: String,
       doc: 'A file whose contents become the source of the cell, shown and executed. The path is relative to the page, or to the project root if it starts with `/`.',
     },
+    alt: {
+      type: String,
+      doc: 'Alternative text for the image outputs of the cell.',
+    },
+    width: {
+      type: String,
+      doc: 'The width of the image outputs of the cell, in CSS units, for example `50%` or `300px`; a bare number is in pixels.',
+    },
     tags: {
       type: String,
       alias: ['tag'],
@@ -298,6 +306,11 @@ export const codeCellDirective: DirectiveSpec = {
       // This can also be added using the `#| caption:` metadata in the code directly
       block.data.caption = [{ type: 'paragraph', children: data.options.caption }];
     }
+
+    // These reach the cell's outputs node in `propagateBlockDataToCode`, as the
+    // same keys in a notebook cell's metadata (or `#| alt:`) do
+    if (data.options?.alt) block.data.alt = data.options.alt;
+    if (data.options?.width) block.data.width = data.options.width;
 
     const tags = parseTags(data.options?.tags, vfile, data.node);
     if (tags) block.data.tags = tags;

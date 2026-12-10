@@ -33,6 +33,7 @@ import type { LinkTransformer } from './links/types.js';
 import { updateLinkTextIfEmpty } from './links/utils.js';
 import { fillNumbering, scopeAliasToDepth } from 'myst-frontmatter';
 import type { CounterFormat, PageFrontmatter, Numbering } from 'myst-frontmatter';
+import { tagReferenceText } from './mathRows.js';
 
 const TRANSFORM_NAME = 'myst-transforms:enumerate';
 
@@ -733,7 +734,8 @@ export class ReferenceState implements IReferenceStateResolver {
     let firstEnumerator: string | undefined;
     info.rows.forEach((row) => {
       if (row.tag) {
-        row.enumerator = row.tag;
+        // References show the tag as text; the tag's TeX still draws the row
+        row.enumerator = tagReferenceText(row.tag);
       } else if (numberRows && !row.nonumber) {
         // Synthetic node: incrementCount writes the enumerator onto it
         const counter = { type: 'math' } as TargetNodes;
