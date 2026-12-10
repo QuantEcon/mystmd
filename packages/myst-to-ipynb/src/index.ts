@@ -49,6 +49,13 @@ export interface IpynbOptions {
    * (e.g. '/_static/img/foo.png').
    */
   imageData?: Record<string, ImageData>;
+  /**
+   * Markdown written verbatim as the notebook's first cell, such as a logo
+   * header (`settings.myst_to_ipynb.header`). It is neither parsed as MyST nor
+   * converted to CommonMark, and its images are never made attachments. An
+   * empty or blank string adds no cell.
+   */
+  header?: string;
 }
 
 /**
@@ -275,6 +282,15 @@ export function writeIpynb(
       }
       return true;
     });
+
+  if (options?.header?.trim()) {
+    cells.unshift({
+      cell_type: 'markdown' as const,
+      metadata: {},
+      // Split after each newline, so the joined source equals the header exactly.
+      source: options.header.split(/(?<=\n)/),
+    });
+  }
 
   // Build notebook metadata from frontmatter kernelspec when available
   const languageName =

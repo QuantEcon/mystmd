@@ -50,6 +50,9 @@ export async function runIpynbExport(
   vfile.path = output;
   // Build ipynb options from export config
   const ipynbOpts: IpynbOptions = {};
+  // A project's header reaches every page; a page's own `header: ''` switches it off.
+  const header = frontmatter.settings?.myst_to_ipynb?.header;
+  if (header) ipynbOpts.header = header;
   if ((exportOptions as any).markdown === 'commonmark') {
     ipynbOpts.markdown = 'commonmark';
   }

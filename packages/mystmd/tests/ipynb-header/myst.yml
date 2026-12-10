@@ -1,0 +1,9 @@
+# The header comes from base.yml through `extends:`; the project's own
+# settings sit beside it after the one-level settings merge.
+version: 1
+extends:
+  - base.yml
+project:
+  title: Notebook header
+  settings:
+    output_stderr: remove

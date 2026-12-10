@@ -11,6 +11,14 @@ cases:
     outputs:
       - path: no-config/_build/index.xml
         content: outputs/basic-md-and-config.xml
+  - title: ipynb export opens with the project's notebook header, from an extended config
+    cwd: ipynb-header
+    args: build --ipynb
+    outputs:
+      - path: ipynb-header/_build/exports/index.ipynb
+        content: outputs/ipynb-header-index.ipynb
+      - path: ipynb-header/_build/exports/off.ipynb
+        content: outputs/ipynb-header-off.ipynb
   - title: Basic tex build
     cwd: basic-tex
     args: build --tex
