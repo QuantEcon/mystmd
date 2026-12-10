@@ -96,8 +96,8 @@ upstream_candidates:
       (packages/mystmd/tests/ipynb-header). Generic: no QuantEcon content.
 
       5e9d6496 (#172) documents the ipynb export in
-      docs/creating-notebooks.md (and settings.md, from #167). The same
-      squash documents other candidates and carries fork-only files
+      docs/creating-notebooks.md; the settings.md section for the header
+      came with 4e83f91f itself. The same squash documents other candidates and carries fork-only files
       (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it: port only
       those files, or their sections for this feature, on the upstream
       branch.
@@ -170,7 +170,9 @@ upstream_candidates:
 
       5e9d6496 (#172) documents book numbering, `scope`, shared counters
       and code numbering in docs/cross-references.md,
-      docs/table-of-contents.md and docs/code.md. The same squash
+      docs/table-of-contents.md, docs/code.md and the "Numbering Proofs"
+      section of docs/proofs-and-theorems.md (shared counters, `scope` on
+      `proof`). The same squash
       documents other candidates and carries fork-only files
       (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it: port only
       those files, or their sections for this feature, on the upstream
@@ -620,11 +622,22 @@ upstream_candidates:
       b0f3ecb9 (#170) adds the contents-depth rule from #120's catalogue.
 
       5e9d6496 (#172) documents the whole upgrade in
-      docs/upgrade-jupyter-book.md (with its docs/myst.yml entry and the
-      docs/index.md note). The same squash documents other candidates
-      and carries fork-only files (quantecon/, CONTRIBUTING.md), so do
-      NOT cherry-pick it: port only those files, or their sections for
-      this feature, on the upstream branch.
+      docs/upgrade-jupyter-book.md (with its docs/myst.yml entry, the
+      docs/index.md note and the pointer line in docs/table-of-contents.md).
+      The same squash documents other candidates and carries fork-only
+      files (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it: port
+      only those files, or their sections for this feature, on the
+      upstream branch. Leave out what belongs to code-cell-alt-width: the
+      page's mystnb-figure row describes #168's alt and width mapping and
+      links `#code-cell:alt-width`, an anchor only 7ae8b616 creates, so
+      port that row (and the removal of the Limitations bullet saying
+      widths and alt fail) with code-cell-alt-width, and write the row as
+      ddbecc5a behaves (failing on widths and alt) until then.
+
+      Before upstreaming, see QuantEcon/mystmd#191: the notebook-header
+      rule matches only QuantEcon's `qe-notebook-header` id, and
+      mystnb-figure writes the fork-only alt and width options. The
+      validated defects in the upgrade itself are fork issues #188-#197.
 
   - id: code-cell-alt-width
     title: "code-cell alt and width for the cell's image outputs"
@@ -641,6 +654,9 @@ upstream_candidates:
       - sha: 7ae8b616
         local_pr: 168
         title: "code-cell: alt and width options for the cell's image outputs, and myst upgrade maps MyST-NB's to them"
+      - sha: 5e9d6496
+        local_pr: 172
+        title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
     depends_on: [myst-upgrade]
     upstream:
       issue: null
@@ -656,6 +672,13 @@ upstream_candidates:
       fields: @myst-theme/jupyter ignores them (QuantEcon/quantecon-theme.mystmd#395
       for the lecture theme; myst-theme upstream has the same gap). Widths of
       800px or more hit the LaTeX/Typst width defect in QuantEcon/mystmd#173.
+
+      7ae8b616 carries its own docs (docs/reuse-jupyter-outputs.md). From
+      5e9d6496 (#172), port only the mystnb-figure row of
+      docs/upgrade-jupyter-book.md (the alt and width mapping, linking
+      `#code-cell:alt-width`) and the removal of its Limitations bullet
+      saying widths and alt fail; do NOT cherry-pick that squash (see the
+      myst-upgrade entry).
 
   - id: code-cell-load
     title: "code-cell load: read the cell's source from a file (MyST-NB's :load:)"
@@ -679,8 +702,18 @@ upstream_candidates:
       merged_sha: null
     notes: |
       Fork issue QuantEcon/mystmd#115 (40 lecture cells use MyST-NB's
-      :load:). Self-contained: the directive option in myst-directives,
-      loadCodeCellSources in packages/myst-cli/src/transforms/code.ts, a
-      code-cell-loads rule id in myst-common, docs in
-      docs/notebooks-with-markdown.md, and an end-to-end case with
-      execution (packages/mystmd/tests/code-cell-load).
+      :load:). Logically independent of the other candidates: the
+      directive option in myst-directives, loadCodeCellSources in
+      packages/myst-cli/src/transforms/code.ts, a code-cell-loads rule id
+      in myst-common, docs in docs/notebooks-with-markdown.md, and an
+      end-to-end case with execution (packages/mystmd/tests/code-cell-load).
+
+      Cherry-pick caveat: ea307316 was squashed after 7ae8b616
+      (code-cell-alt-width), and its `load` option and tests sit next to
+      that commit's `alt`/`width` lines. Without 7ae8b616 it conflicts, on
+      context only, in packages/myst-directives/src/code.ts,
+      packages/myst-cli/src/transforms/code.spec.ts and
+      packages/myst-parser/tests/directiveOptions.spec.ts (both on
+      51af7ef6 and on upstream main 171a7ff3). Shipped alone, resolve each
+      by keeping only the `load` side; shipped after code-cell-alt-width,
+      it replays cleanly.
