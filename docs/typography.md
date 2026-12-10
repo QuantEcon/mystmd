@@ -119,7 +119,7 @@ This makes three lists:
 
 A list whose first marker is `i.` or `I.`, or a longer roman numeral such as `iv.`, is numbered with roman numerals; any other single letter starts an alphabetic list (`C)` above is the letter C, starting the list at 3). Changing the marker style — including the delimiter — starts a new list, and a single uppercase letter with a period (e.g. `B.`) must be followed by two spaces to count as a list marker, so initials in running text are not mistaken for lists.
 
-The numbering style and delimiter are recorded on the list (as `style` and `delimiter`), and exported to LaTeX (via `enumitem` labels), Typst and JATS. How a website shows them depends on its theme: the default themes show the items in order, but with decimal numbers.
+The numbering style and delimiter are recorded on the list (as `style` and `delimiter`), and exported to LaTeX (via `enumitem` labels) and Typst; JATS keeps the numbering style but not the delimiter. How a website shows them depends on its theme: the default themes show the items in order, but with decimal numbers.
 
 ## Task Lists
 

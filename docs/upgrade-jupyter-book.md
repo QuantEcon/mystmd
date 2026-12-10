@@ -109,7 +109,7 @@ The rules run in the order below, each on the document as the rules before it le
 - * `bibliography-argument`
   * `{bibliography} refs.bib` becomes `{bibliography}`: the bibliography files are listed in `project.bibliography` instead. Gives a notice when the project's bibliography is known and lacks a file the directive named.
 - * `mystnb-figure`
-  * In a `{code-cell}` with a YAML option block, `mystnb: figure: name` becomes `label`, `figure: caption` becomes `caption`, `figure: width` and `image: width` become `width`, and `image: alt` becomes `alt` (see [](#code-cell:alt-width)). Fails on two different widths, an empty alt or a width that is not a length, any other `mystnb` key, and a cell that already has the option it would write. Also fails on any `mystnb` metadata on a notebook's code cell, since a notebook's code cells are not rewritten.
+  * In a `{code-cell}` with a YAML option block, `mystnb: figure: name` becomes `label`, `figure: caption` becomes `caption`, `figure: width` and `image: width` become `width`, and `image: alt` becomes `alt` (see [](#code-cell:alt-width)). Fails on two different widths, an empty alt or an empty, zero or negative width (any other width is copied as written, unchecked), any other `mystnb` key, and a cell that already has the option it would write. Also fails on any `mystnb` metadata on a notebook's code cell, since a notebook's code cells are not rewritten.
 - * `hide-output-false`
   * Deletes `:hide-output: false` (or `False`, `FALSE`, unquoted) from a code cell, where it has no effect. Fails on any other value: hide an output with the `hide-output` tag instead.
 - * `no-execute-tag`

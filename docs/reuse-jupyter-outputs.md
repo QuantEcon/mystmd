@@ -202,7 +202,7 @@ A plot, shown only here.
 ```
 ````
 
-This holds for an embed of a single cell or output, with a figure, the `![](#label)` short-hand or the {myst:directive}`embed` directive. An {myst:directive}`embed` with `:remove-output: true` still leaves the output out, removed code and removed cells stay removed, and an embed of a whole page or section shows its cells as their own page does.
+This holds for an embed of a single cell or output, with a figure, the `![](#label)` short-hand or the {myst:directive}`embed` directive. An {myst:directive}`embed` with `:remove-output: true` still leaves the output out, and removed code stays removed. A cell removed whole with the `remove-cell` tag can still be embedded, and its output then shows. An embed of a whole page or section shows its cells as their own page does.
 
 ### Placeholder Content
 

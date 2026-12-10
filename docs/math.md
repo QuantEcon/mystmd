@@ -139,8 +139,8 @@ align or equation+split instead
 
 As in $\LaTeX$, each row of an `align`, `gather` or `alignat` environment takes its own equation number, and the rows stay aligned. On a row:
 
-- `\nonumber` or `\notag` leaves the row without a number;
-- `\tag{...}` shows its content in place of the number, without advancing the count, and a reference to the row shows the tag as plain text (`\text{...}` and similar unwrapped);
+- `\nonumber` or `\notag` leaves the row without a number (but an environment with a single row that also has a `\label` is still numbered);
+- `\tag{...}` shows its content in place of the number, without advancing the count, and a reference to the row shows the tag as plain text (`\text{...}` and similar unwrapped), or as written when other TeX remains, such as `\tag{\alpha}`;
 - `\label{...}` labels the row, so that a reference to the label shows that row's number.
 
 ```markdown
