@@ -189,3 +189,38 @@ merged_features:
     local_pr: 154
     merge_sha: ddbecc5a
     tag: qe-v16
+
+  - id: 20
+    name: ipynb-notebook-header
+    description: A project-level settings.myst_to_ipynb.header is written verbatim as the first markdown cell of every exported notebook, in both markdown modes; a page turns it off with header '' and the setting passes through extends, so a lecture series sets its notebook logo header once
+    local_pr: 167
+    merge_sha: 4e83f91f
+    tag: null
+
+  - id: 21
+    name: code-cell-alt-width
+    description: '{code-cell} takes alt and width for its image outputs (also from notebook cell metadata and #| comments); they go on the outputs node and onto the images, static exports size the images by them, and myst upgrade maps MyST-NB''s mystnb image.alt, image.width and figure.width to them'
+    local_pr: 168
+    merge_sha: 7ae8b616
+    tag: null
+
+  - id: 22
+    name: row-numbering-starred-tags
+    description: Row-numbered maths keeps a labelled starred environment unnumbered (a labelled single row with its own \tag shows and is referred to by the tag), and a row's \tag gives references plain text rather than raw TeX
+    local_pr: 169
+    merge_sha: 32a897bc
+    tag: null
+
+  - id: 23
+    name: myst-upgrade-contents-depth
+    description: A contents-depth rule for myst upgrade, so {contents} with depth 2 becomes depth 1 (Sphinx counts the page title as a level); a local contents is left with a notice and any other depth fails
+    local_pr: 170
+    merge_sha: b0f3ecb9
+    tag: null
+
+  - id: 24
+    name: code-cell-load
+    description: '{code-cell} takes load, which reads the cell''s source from a file relative to the page (or the project root with a leading /), so it is shown and executed as in MyST-NB; an empty load or an unreadable file is an error on the cell, and the file is a dependency of the page'
+    local_pr: 171
+    merge_sha: ea307316
+    tag: null

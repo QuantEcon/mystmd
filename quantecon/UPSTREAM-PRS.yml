@@ -63,6 +63,12 @@ upstream_candidates:
       - sha: a34ab190
         local_pr: 64
         title: "ipynb attachments: preserve image titles, resolve files/ output URLs"
+      - sha: 4e83f91f
+        local_pr: 167
+        title: "ipynb export: a project-level notebook header (settings.myst_to_ipynb.header)"
+      - sha: 5e9d6496
+        local_pr: 172
+        title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
     depends_on: []
     upstream:
       issue: null      # the upstream report, if and when one is opened
@@ -82,6 +88,19 @@ upstream_candidates:
       declarations were added in the 2026-08-10 sync merge, so they are
       *not* carried by either sha. Add them on the upstream branch after
       cherry-picking, or the package will not build upstream.
+
+      4e83f91f (#167) adds `settings.myst_to_ipynb.header` (fork issue
+      QuantEcon/mystmd#108): its validator in myst-frontmatter, `IpynbOptions.header`
+      in myst-to-ipynb (written verbatim as the first markdown cell) and the
+      myst-cli wiring in build/ipynb, with an end-to-end case
+      (packages/mystmd/tests/ipynb-header). Generic: no QuantEcon content.
+
+      5e9d6496 (#172) documents the ipynb export in
+      docs/creating-notebooks.md (and settings.md, from #167). The same
+      squash documents other candidates and carries fork-only files
+      (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it: port only
+      those files, or their sections for this feature, on the upstream
+      branch.
 
   - id: book-mode-with-section-scope
     title: Book-style numbering (with LaTeX-style section scope and counter sharing)
@@ -114,6 +133,9 @@ upstream_candidates:
       - sha: 73854511
         local_pr: 56
         title: "Code numbering: honour scope in book mode and template in captions"
+      - sha: 5e9d6496
+        local_pr: 172
+        title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
     depends_on: []
     upstream:
       issue: null
@@ -146,6 +168,14 @@ upstream_candidates:
       conflicts #22 already had in packages/myst-cli/src/process/mdast.ts
       and packages/myst-transforms/src/enumerate.spec.ts.
 
+      5e9d6496 (#172) documents book numbering, `scope`, shared counters
+      and code numbering in docs/cross-references.md,
+      docs/table-of-contents.md and docs/code.md. The same squash
+      documents other candidates and carries fork-only files
+      (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it: port only
+      those files, or their sections for this feature, on the upstream
+      branch.
+
   - id: book-parts
     title: Book parts dividers
     type: feature
@@ -158,6 +188,9 @@ upstream_candidates:
       - sha: 5edc040d
         local_pr: 26
         title: "Book parts: section: parts dividers with Roman labels"
+      - sha: 5e9d6496
+        local_pr: 172
+        title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
     depends_on:
       - book-mode-with-section-scope
     upstream:
@@ -170,6 +203,13 @@ upstream_candidates:
       upstream PR). Could alternatively fold into `book-mode-with-section-scope`
       to ship the complete book UX as one upstream PR — decide at upstream
       time based on maintainer preference.
+
+      5e9d6496 (#172) documents parts and their dividers in
+      docs/table-of-contents.md and docs/cross-references.md. The same
+      squash documents other candidates and carries fork-only files
+      (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it: port only
+      those files, or their sections for this feature, on the upstream
+      branch.
 
   - id: fancy-lists
     title: Pandoc-style fancy ordered lists
@@ -190,6 +230,9 @@ upstream_candidates:
       - sha: a5e906a1
         local_pr: 164
         title: "One class attribute on a fancy ordered task list"
+      - sha: 5e9d6496
+        local_pr: 172
+        title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
     depends_on: []
     upstream:
       issue: null
@@ -211,6 +254,12 @@ upstream_candidates:
       then commit. Since upstream's move to unified 11
       (jupyter-book/mystmd#3107), 1fd33e3f no longer replays cleanly on
       schema.ts either, so the fancy-lists port is a manual pass there.
+
+      5e9d6496 (#172) documents fancy lists in docs/typography.md. The
+      same squash documents other candidates and carries fork-only files
+      (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it: port only
+      those files, or their sections for this feature, on the upstream
+      branch.
 
   - id: cite-code-span
     title: Citation scanner respects inline code-span boundaries
@@ -259,6 +308,9 @@ upstream_candidates:
       - sha: 75e07a9a
         local_pr: 57
         title: "prf:proof defaults to enumerated: false (amsthm convention)"
+      - sha: 5e9d6496
+        local_pr: 172
+        title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
     depends_on: []
     upstream:
       issue: null
@@ -270,6 +322,12 @@ upstream_candidates:
       before this commit, so the cherry-pick is clean. Mild behavior
       change for any upstream user who relied on numbered bare proofs —
       call out the `enumerated: true` opt-in in the upstream PR.
+
+      5e9d6496 (#172) documents the unnumbered bare proof in
+      docs/proofs-and-theorems.md. The same squash documents other
+      candidates and carries fork-only files (quantecon/,
+      CONTRIBUTING.md), so do NOT cherry-pick it: port only those files,
+      or their sections for this feature, on the upstream branch.
 
   - id: per-row-equation-numbering
     title: Per-row equation numbering for align/gather/alignat (amsmath semantics)
@@ -289,6 +347,12 @@ upstream_candidates:
       - sha: 756a4d5d
         local_pr: 81
         title: "Number align/gather/alignat rows per-row (amsmath semantics)"
+      - sha: 32a897bc
+        local_pr: 169
+        title: "Row-numbered maths: labelled starred environments stay unnumbered, and tags read as text in references"
+      - sha: 5e9d6496
+        local_pr: 172
+        title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
     depends_on: []
     upstream:
       issue: null
@@ -321,6 +385,17 @@ upstream_candidates:
       upstream's ranges plus `katex ^0.16.21` (upstream is still on
       ^0.15.2) and regenerate the lockfile.
 
+      32a897bc (#169) settles fork issues #83 and #84: a labelled starred
+      environment stays unnumbered (a labelled single row with its own \tag
+      is referred to by the tag), and a row's \tag gives references plain text
+      (tagReferenceText in packages/myst-transforms/src/mathRows.ts).
+
+      5e9d6496 (#172) documents per-row numbering in docs/math.md. The
+      same squash documents other candidates and carries fork-only files
+      (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it: port only
+      those files, or their sections for this feature, on the upstream
+      branch.
+
   - id: heading-attributes
     title: Pandoc-style heading attribute blocks ({#id .class .unnumbered})
     type: feature
@@ -341,6 +416,9 @@ upstream_candidates:
       - sha: a40f0cb0
         local_pr: 89
         title: "Heading attribute blocks: {#id .class .unnumbered} on ATX/setext headings"
+      - sha: 5e9d6496
+        local_pr: 172
+        title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
     depends_on: []
     upstream:
       issue: null
@@ -359,6 +437,12 @@ upstream_candidates:
       book); downstream adoption tracked at
       QuantEcon/claude-latex-to-myst#160, which needs a qe-v10 tag
       cut over this feature first.
+
+      5e9d6496 (#172) documents heading attributes in docs/typography.md
+      and docs/cross-references.md. The same squash documents other
+      candidates and carries fork-only files (quantecon/,
+      CONTRIBUTING.md), so do NOT cherry-pick it: port only those files,
+      or their sections for this feature, on the upstream branch.
 
   - id: ci-deflake
     title: Deflake DOI resolver and Jupyter execution tests
@@ -468,6 +552,9 @@ upstream_candidates:
       - sha: bc431c84
         local_pr: 155
         title: "An embed of a cell shows its removed output"
+      - sha: 5e9d6496
+        local_pr: 172
+        title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
     depends_on: []
     upstream:
       issue: null
@@ -479,6 +566,13 @@ upstream_candidates:
       (and process/mdast.ts), which match upstream's apart from this
       change. The myst-upgrade candidate depends on it: its glued-figure
       rule tags a display=False cell remove-output and embeds it.
+
+      5e9d6496 (#172) documents the embed of a removed output in
+      docs/reuse-jupyter-outputs.md and docs/notebook-configuration.md.
+      The same squash documents other candidates and carries fork-only
+      files (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it:
+      port only those files, or their sections for this feature, on the
+      upstream branch.
 
   - id: myst-upgrade
     title: myst upgrade, a non-interactive Jupyter Book 1 syntax upgrade
@@ -499,7 +593,13 @@ upstream_candidates:
       - sha: ddbecc5a
         local_pr: 154
         title: "myst upgrade: a non-interactive Jupyter Book 1 to mystmd syntax upgrade (#152, #153 and #154 as one)"
-    depends_on: [embed-removed-output]
+      - sha: b0f3ecb9
+        local_pr: 170
+        title: "myst upgrade: a contents-depth rule ({contents} :depth: 2 becomes :depth: 1)"
+      - sha: 5e9d6496
+        local_pr: 172
+        title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
+    depends_on: [embed-removed-output, myst-to-ipynb]
     upstream:
       issue: null
       pr: null
@@ -511,7 +611,76 @@ upstream_candidates:
       #152 decision record (D1-D4) and later choices recorded in #154's
       description. The rules extend upstream's existing upgradeContent
       pipeline (packages/myst-cli/src/init/jupyter-book). The notebook
-      header rule assumes a myst_to_ipynb.header setting (QuantEcon/mystmd#108)
-      that is not implemented yet. Upstream's markdown-it-myst shifts
+      header rule assumes the myst_to_ipynb.header setting, which 4e83f91f
+      (#167, in the myst-to-ipynb candidate) adds, so it ships after or with
+      that candidate. Upstream's markdown-it-myst shifts
       positions after a --- line in a directive body; the upgrade works
       around it, and the defect itself is for a fork issue.
+
+      b0f3ecb9 (#170) adds the contents-depth rule from #120's catalogue.
+
+      5e9d6496 (#172) documents the whole upgrade in
+      docs/upgrade-jupyter-book.md (with its docs/myst.yml entry and the
+      docs/index.md note). The same squash documents other candidates
+      and carries fork-only files (quantecon/, CONTRIBUTING.md), so do
+      NOT cherry-pick it: port only those files, or their sections for
+      this feature, on the upstream branch.
+
+  - id: code-cell-alt-width
+    title: "code-cell alt and width for the cell's image outputs"
+    type: feature
+    description: |
+      `{code-cell}` takes `alt` and `width` (also from notebook cell metadata
+      and `#|` comments). They describe the cell's image outputs: they go on
+      the `outputs` node (myst-spec `Outputs` gains `alt` and `width`) and
+      onto its images, so static exports size the images, and the
+      `mystnb-figure` rule of myst upgrade maps MyST-NB's `mystnb.image.alt`,
+      `image.width` and `figure.width` to them.
+    status: pending
+    commits:
+      - sha: 7ae8b616
+        local_pr: 168
+        title: "code-cell: alt and width options for the cell's image outputs, and myst upgrade maps MyST-NB's to them"
+    depends_on: [myst-upgrade]
+    upstream:
+      issue: null
+      pr: null
+      branch: null
+      merged_sha: null
+    notes: |
+      Fork issue QuantEcon/mystmd#114. The squash also extends the
+      mystnb-figure rule (packages/myst-cli/src/init/jupyter-book/rules/
+      mystnbFigure.ts), so it ships after myst-upgrade, or that part is
+      split off; the rule's comment cites the fork issue and should be
+      reworded for upstream. The website needs a theme that reads the new
+      fields: @myst-theme/jupyter ignores them (QuantEcon/quantecon-theme.mystmd#395
+      for the lecture theme; myst-theme upstream has the same gap). Widths of
+      800px or more hit the LaTeX/Typst width defect in QuantEcon/mystmd#173.
+
+  - id: code-cell-load
+    title: "code-cell load: read the cell's source from a file (MyST-NB's :load:)"
+    type: feature
+    description: |
+      `{code-cell}` takes `load`, which reads the cell's source from a file
+      relative to the page (or the project root with a leading `/`) after
+      includes are resolved, so the source is shown and executed as in
+      MyST-NB. An empty `load` or an unreadable file is an error on the
+      cell, and the file is a dependency of the page.
+    status: pending
+    commits:
+      - sha: ea307316
+        local_pr: 171
+        title: "code-cell: a load option that reads the cell's source from a file"
+    depends_on: []
+    upstream:
+      issue: null
+      pr: null
+      branch: null
+      merged_sha: null
+    notes: |
+      Fork issue QuantEcon/mystmd#115 (40 lecture cells use MyST-NB's
+      :load:). Self-contained: the directive option in myst-directives,
+      loadCodeCellSources in packages/myst-cli/src/transforms/code.ts, a
+      code-cell-loads rule id in myst-common, docs in
+      docs/notebooks-with-markdown.md, and an end-to-end case with
+      execution (packages/mystmd/tests/code-cell-load).
