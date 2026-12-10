@@ -1,0 +1,8 @@
+version: 1
+project:
+  settings:
+    myst_to_ipynb:
+      header: |
+        <div id="notebook-header" align="right">
+          <a href="https://example.org/"><img width="200px" src="https://example.org/logo.svg" alt="Example"></a>
+        </div>

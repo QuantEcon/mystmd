@@ -5,6 +5,14 @@ export type MystToTexSettings = {
   beamer?: boolean;
 };
 
+export type MystToIpynbSettings = {
+  /**
+   * Markdown written verbatim as the first cell of every exported notebook,
+   * such as a logo header. An empty string (on a page) means no header cell.
+   */
+  header?: string;
+};
+
 export type ParserSettings = {
   dollarmath?: boolean;
   strikethrough?: boolean;
@@ -15,6 +23,7 @@ export type ProjectSettings = {
   output_stdout?: OutputRemovalOptions;
   output_matplotlib_strings?: OutputRemovalOptions;
   myst_to_tex?: MystToTexSettings;
+  myst_to_ipynb?: MystToIpynbSettings;
   parser?: ParserSettings;
   infer_dois_from_urls?: boolean;
 };
