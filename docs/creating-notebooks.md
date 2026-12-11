@@ -99,7 +99,7 @@ exports:
 
 With `images: attachment`:
 - Local images are read from disk and base64-encoded
-- Image references become `![alt](attachment:filename.png)`, keeping any image title; a space in the file name becomes `_`, as in `my_plot.png` for `my plot.png`
+- Image references become `![alt](attachment:filename.png)`, keeping any image title. In the attachment's name, each run of characters other than ASCII letters, digits, `.`, `_` and `-` becomes `_`, as in `my_plot.png` for `my plot.png` and `caf_.png` for `café.png`, so that tools such as nbconvert find it
 - Each cell includes an `attachments` field with the image data; an image used twice in a cell is attached twice, the second time as `filename_1.png`
 - Remote images (http/https URLs) and `data:` URLs are left as references, and so is a local image that cannot be found
 

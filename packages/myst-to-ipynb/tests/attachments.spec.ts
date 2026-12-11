@@ -101,9 +101,10 @@ describe('embedImagesAsAttachments', () => {
       '/_static/img(1).png': { mime: 'image/png', data: 'base64data' },
     };
     const result = embedImagesAsAttachments(md, imageData);
-    expect(result.md).toBe('![Chart](attachment:img(1).png)');
+    // Parentheses become `_`, like any character outside the safe set.
+    expect(result.md).toBe('![Chart](attachment:img_1_.png)');
     expect(result.attachments).toEqual({
-      'img(1).png': { 'image/png': 'base64data' },
+      'img_1_.png': { 'image/png': 'base64data' },
     });
   });
 
@@ -126,9 +127,9 @@ describe('embedImagesAsAttachments', () => {
       'fig/my (plot).png': { mime: 'image/png', data: 'AAAA' },
     };
     const result = embedImagesAsAttachments(md, imageData);
-    expect(result.md).toBe('![Plot](attachment:my_(plot).png "A plot")');
+    expect(result.md).toBe('![Plot](attachment:my_plot_.png "A plot")');
     expect(result.attachments).toEqual({
-      'my_(plot).png': { 'image/png': 'AAAA' },
+      'my_plot_.png': { 'image/png': 'AAAA' },
     });
   });
 
@@ -138,9 +139,9 @@ describe('embedImagesAsAttachments', () => {
       'fig/a b<c>.png': { mime: 'image/png', data: 'AAAA' },
     };
     const result = embedImagesAsAttachments(md, imageData);
-    expect(result.md).toBe('![Plot](attachment:a_b<c>.png)');
+    expect(result.md).toBe('![Plot](attachment:a_b_c_.png)');
     expect(result.attachments).toEqual({
-      'a_b<c>.png': { 'image/png': 'AAAA' },
+      'a_b_c_.png': { 'image/png': 'AAAA' },
     });
   });
 
@@ -187,19 +188,44 @@ describe('embedImagesAsAttachments', () => {
       'fig/my%20plot%20(1).png': { mime: 'image/png', data: 'AAAA' },
     };
     const result = embedImagesAsAttachments(md, imageData);
-    expect(result.md).toBe('![Plot](attachment:my_plot_(1).png "A plot")');
+    expect(result.md).toBe('![Plot](attachment:my_plot_1_.png "A plot")');
     expect(result.attachments).toEqual({
-      'my_plot_(1).png': { 'image/png': 'AAAA' },
+      'my_plot_1_.png': { 'image/png': 'AAAA' },
     });
   });
 
-  test('keeps a file name that is not valid percent-encoding', () => {
+  test('names a non-ASCII file name with `_`, as nbconvert looks up the encoded name', () => {
+    const md = '![Plot](fig/caf%C3%A9.png)';
+    const imageData = {
+      'fig/caf%C3%A9.png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    expect(result.md).toBe('![Plot](attachment:caf_.png)');
+    expect(result.attachments).toEqual({
+      'caf_.png': { 'image/png': 'AAAA' },
+    });
+  });
+
+  test('names a percent-encoded unmatched parenthesis with `_`', () => {
+    const md = '![Plot](fig/plot%29.png)';
+    const imageData = {
+      'fig/plot%29.png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    // A raw `)` would end the url: `![Plot](attachment:plot).png)`.
+    expect(result.md).toBe('![Plot](attachment:plot_.png)');
+    expect(result.attachments).toEqual({
+      'plot_.png': { 'image/png': 'AAAA' },
+    });
+  });
+
+  test('names a file name that is not valid percent-encoding', () => {
     const md = '![Plot](fig/100%.png)';
     const imageData = {
       'fig/100%.png': { mime: 'image/png', data: 'AAAA' },
     };
     const result = embedImagesAsAttachments(md, imageData);
-    expect(result.md).toBe('![Plot](attachment:100%.png)');
+    expect(result.md).toBe('![Plot](attachment:100_.png)');
   });
 
   test('keeps attachment names unique when a space makes two names equal', () => {
