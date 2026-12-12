@@ -26,7 +26,7 @@ cases:
       nbformat: 4
       nbformat_minor: 2
 
-  - title: math block converted to dollar-dollar
+  - title: numbered math block carries its number as a tag
     options:
       markdown: commonmark
     mdast:
@@ -35,6 +35,8 @@ cases:
         - type: math
           value: "\\int_0^\\infty e^{-x^2} dx"
           label: eq-gauss
+          identifier: eq-gauss
+          enumerator: "1"
     ipynb:
       cells:
         - cell_type: markdown
@@ -42,7 +44,8 @@ cases:
           source:
             - "$$\n"
             - "\\int_0^\\infty e^{-x^2} dx\n"
-            - "$$ (eq-gauss)"
+            - "\\tag{1}\n"
+            - "$$"
       metadata:
         language_info:
           name: python
@@ -901,6 +904,278 @@ cases:
             - "Before include.\n"
             - "\n"
             - "After include."
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: math block without a number has no tag, labelled or not
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: math
+          value: "a = b"
+          label: eq-unnumbered
+          identifier: eq-unnumbered
+          enumerated: false
+        - type: math
+          value: "c = d"
+          enumerator: "2"
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "$$\n"
+            - "a = b\n"
+            - "$$"
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "$$\n"
+            - "c = d\n"
+            - "$$"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: math block with its own tag gets no second one
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: math
+          value: "a = b \\tag{A}"
+          label: eq-tagged
+          identifier: eq-tagged
+          enumerator: A
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "$$\n"
+            - "a = b \\tag{A}\n"
+            - "$$"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: math block with a trailing comment keeps its tag
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: math
+          value: "a = b % why"
+          label: eq-comment
+          identifier: eq-comment
+          enumerator: "3"
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "$$\n"
+            - "a = b % why\n"
+            - "\\tag{3}\n"
+            - "$$"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: math block numbered by row has a tag on each numbered row
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: math
+          value: "\\begin{align}\na &= b \\\\\nc &= d \\\\\ne &= f\n\\end{align}"
+          label: eq-align
+          identifier: eq-align
+          rows:
+            env: align
+            rows:
+              - tex: a &= b
+                sep: "\\\\"
+                label: eq-first
+                identifier: eq-first
+                enumerator: "4"
+              - tex: c &= d \nonumber
+                sep: "\\\\"
+                nonumber: true
+              - tex: e &= f
+                enumerator: "5"
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "$$\n"
+            - "\\begin{align*}\n"
+            - "a &= b \\tag{4} \\\\\n"
+            - "c &= d \\nonumber \\\\\n"
+            - "e &= f \\tag{5}\n"
+            - "\\end{align*}\n"
+            - "$$"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: citations are written as their rendered text
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: paragraph
+          children:
+            - type: text
+              value: "As shown in "
+            - type: cite
+              kind: narrative
+              label: Ljungqvist2012
+              identifier: ljungqvist2012
+              children:
+                - type: text
+                  value: Ljungqvist & Sargent (2012)
+            - type: text
+              value: ", and also "
+            - type: citeGroup
+              kind: parenthetical
+              children:
+                - type: cite
+                  kind: parenthetical
+                  label: Ljungqvist2012
+                  identifier: ljungqvist2012
+                  children:
+                    - type: text
+                      value: Ljungqvist & Sargent, 2012
+                - type: cite
+                  kind: parenthetical
+                  label: Hansen2008
+                  identifier: hansen2008
+                  children:
+                    - type: text
+                      value: Hansen & Sargent, 2008
+            - type: text
+              value: ", and by "
+            - type: citeGroup
+              kind: narrative
+              children:
+                - type: cite
+                  kind: narrative
+                  label: Ljungqvist2012
+                  identifier: ljungqvist2012
+                  children:
+                    - type: text
+                      value: Ljungqvist & Sargent (2012)
+                - type: cite
+                  kind: narrative
+                  label: Hansen2008
+                  identifier: hansen2008
+                  children:
+                    - type: text
+                      value: Hansen & Sargent (2008)
+            - type: text
+              value: "."
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "As shown in Ljungqvist & Sargent (2012), and also (Ljungqvist & Sargent, 2012; Hansen & Sargent, 2008), and by Ljungqvist & Sargent (2012), Hansen & Sargent (2008)."
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: a citation that did not resolve is written as its key
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: paragraph
+          children:
+            - type: cite
+              kind: narrative
+              label: missing2020
+              identifier: missing2020
+              error: not found
+            - type: text
+              value: " and "
+            - type: citeGroup
+              kind: parenthetical
+              children:
+                - type: cite
+                  kind: parenthetical
+                  label: missing2021
+                  identifier: missing2021
+                  error: not found
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "missing2020 and (missing2021)"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: a reference to an equation is written as its number
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: paragraph
+          children:
+            - type: text
+              value: "Equation "
+            - type: crossReference
+              kind: equation
+              label: bellman
+              identifier: bellman
+              html_id: bellman
+              resolved: true
+              children:
+                - type: text
+                  value: (1)
+            - type: text
+              value: " and "
+            - type: crossReference
+              kind: figure
+              label: fig-a
+              identifier: fig-a
+              html_id: fig-a
+              resolved: true
+              children:
+                - type: text
+                  value: Figure 1
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "Equation (1) and [Figure 1](#fig-a)"
       metadata:
         language_info:
           name: python
