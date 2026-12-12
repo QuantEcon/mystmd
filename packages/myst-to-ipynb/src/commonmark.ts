@@ -12,7 +12,7 @@
 
 import type { GenericNode } from 'myst-common';
 import { toText } from 'myst-common';
-import { select } from 'unist-util-select';
+import { select, selectAll } from 'unist-util-select';
 
 /**
  * Capitalize the first letter of a string.
@@ -79,21 +79,74 @@ function transformInlineMath(node: GenericNode): GenericNode {
 }
 
 /**
+ * The image types an output can carry, best first: the raster formats every notebook viewer
+ * shows, then SVG. Any other `image/*` type comes after these.
+ */
+const OUTPUT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/svg+xml'];
+
+/**
+ * The file the export wrote for an output's image, as the notebook refers to it: a path
+ * relative to the notebook, such as `files/<hash>.png`.
+ *
+ * An output holds one file per MIME type it was shown as (a plot has its PNG and its
+ * `text/plain` repr), so this picks the one image among them, or `undefined` when there is none.
+ */
+function outputImageUrl(output: GenericNode): string | undefined {
+  const data = output.jupyter_data?.data;
+  if (!data || typeof data !== 'object') return undefined;
+  const rank = (mime: string) => {
+    const i = OUTPUT_IMAGE_TYPES.indexOf(mime);
+    return i === -1 ? OUTPUT_IMAGE_TYPES.length : i;
+  };
+  const [best] = Object.keys(data)
+    .filter((mime) => mime.startsWith('image/') && data[mime]?.path)
+    .sort((a, b) => rank(a) - rank(b));
+  return best ? data[best].path : undefined;
+}
+
+/**
+ * A caption's text without its figure number, so `Figure 1: The output.` reads as `The output.`
+ */
+function captionText(captionNode: GenericNode): string {
+  const withoutNumber = (node: GenericNode): GenericNode =>
+    node.children
+      ? {
+          ...node,
+          children: node.children
+            .filter((child: GenericNode) => child.type !== 'captionNumber')
+            .map(withoutNumber),
+        }
+      : node;
+  return toText(withoutNumber(captionNode)).trim();
+}
+
+/**
  * Convert a figure container to an image with caption text.
  *
  * Input:  { type: 'container', kind: 'figure', children: [image, caption, legend] }
  * Output: { type: 'image', url: '...', alt: 'caption text' }
  *         followed by caption paragraph if present
+ *
+ * A figure that embeds a notebook cell holds the cell's `outputs` instead of an image. Each
+ * output that is an image is written as an image of the file the export wrote for it.
  */
 function transformFigure(node: GenericNode): GenericNode {
   const imageNode: GenericNode | undefined = select('image', node);
   const captionNode: GenericNode | undefined = select('caption', node);
   const legendNode: GenericNode | undefined = select('legend', node);
 
-  const url = imageNode?.urlSource ?? imageNode?.url ?? '';
-  const alt = imageNode?.alt ?? (captionNode ? toText(captionNode) : '');
+  const alt = imageNode?.alt ?? (captionNode ? captionText(captionNode) : '');
+  const urls = imageNode
+    ? [imageNode.urlSource ?? imageNode.url ?? '']
+    : selectAll('output', node).flatMap((output) => outputImageUrl(output as GenericNode) ?? []);
 
-  const children: GenericNode[] = [{ type: 'image', url, alt, title: imageNode?.title }];
+  // A figure with no image at all keeps the empty URL it always had.
+  const children: GenericNode[] = (urls.length ? urls : ['']).map((url) => ({
+    type: 'image',
+    url,
+    alt,
+    title: imageNode?.title,
+  }));
 
   // Add caption as a paragraph below the image if present
   if (captionNode?.children?.length) {

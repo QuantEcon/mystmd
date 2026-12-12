@@ -63,7 +63,7 @@ With `markdown: commonmark`, MyST-specific syntax is converted to plain CommonMa
 - * `:::{proof:theorem}` directives
   * **Theorem N** bold headers
 - * Figures with captions
-  * `![alt](url)` with italic caption
+  * `![alt](url)` with italic caption. A figure of a notebook cell's output (`{figure} #label`) is the image file the export wrote for the output, such as `files/<hash>.png`, with the caption as its alt text
 - * Tables with captions
   * The table, with its caption in bold above it
 - * Tab sets

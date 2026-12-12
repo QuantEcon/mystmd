@@ -196,6 +196,275 @@ cases:
       nbformat: 4
       nbformat_minor: 2
 
+  - title: figure that embeds a cell's output refers to the file written for the output
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              label: fig-out
+              children:
+                - type: outputs
+                  children:
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          image/png:
+                            content_type: image/png
+                            hash: 22c5e53a8a26ebc44cfd76374e799818
+                            path: files/22c5e53a8a26ebc44cfd76374e799818.png
+                          text/plain:
+                            content_type: text/plain
+                            hash: a6255a8d7ac11cabe5829e143599f112
+                            path: files/a6255a8d7ac11cabe5829e143599f112.txt
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: captionNumber
+                          kind: figure
+                          enumerator: '1'
+                          children:
+                            - type: text
+                              value: "Figure 1:"
+                        - type: text
+                          value: The output.
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![The output.](files/22c5e53a8a26ebc44cfd76374e799818.png)\n"
+            - "\n"
+            - "*The output.*"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: figure with several outputs writes an image for each image and skips the rest
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              children:
+                - type: outputs
+                  children:
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: stream
+                        name: stdout
+                        text:
+                          content_type: text/plain
+                          hash: 0a0a
+                          path: files/0a0a.txt
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          image/png:
+                            content_type: image/png
+                            hash: aaaa
+                            path: files/aaaa.png
+                    - type: output
+                      children: []
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: execute_result
+                        metadata: {}
+                        data:
+                          text/plain:
+                            content_type: text/plain
+                            hash: bbbb
+                            path: files/bbbb.txt
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          image/png:
+                            content_type: image/png
+                            hash: cccc
+                            path: files/cccc.png
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: Two plots.
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![Two plots.](files/aaaa.png)\n"
+            - "\n"
+            - "![Two plots.](files/cccc.png)\n"
+            - "\n"
+            - "*Two plots.*"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: an output with several image types is written as its PNG, then JPEG, GIF, SVG, then any other
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              children:
+                - type: outputs
+                  children:
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          image/svg+xml: { content_type: image/svg+xml, hash: a1, path: files/a1.svg }
+                          image/png: { content_type: image/png, hash: a2, path: files/a2.png }
+                          image/jpeg: { content_type: image/jpeg, hash: a3, path: files/a3.jpg }
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          image/svg+xml: { content_type: image/svg+xml, hash: b1, path: files/b1.svg }
+                          image/jpeg: { content_type: image/jpeg, hash: b2, path: files/b2.jpg }
+                          image/gif: { content_type: image/gif, hash: b3, path: files/b3.gif }
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          image/webp: { content_type: image/webp, hash: c1, path: files/c1.webp }
+                          image/svg+xml: { content_type: image/svg+xml, hash: c2, path: files/c2.svg }
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          image/webp: { content_type: image/webp, hash: d1, path: files/d1.webp }
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: Formats.
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![Formats.](files/a2.png)\n"
+            - "\n"
+            - "![Formats.](files/b2.jpg)\n"
+            - "\n"
+            - "![Formats.](files/c2.svg)\n"
+            - "\n"
+            - "![Formats.](files/d1.webp)\n"
+            - "\n"
+            - "*Formats.*"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: figure with an image is written as before
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              children:
+                - type: image
+                  url: files/plot.png
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: captionNumber
+                          kind: figure
+                          enumerator: '1'
+                          children:
+                            - type: text
+                              value: "Figure 1:"
+                        - type: text
+                          value: 'A '
+                        - type: strong
+                          children:
+                            - type: text
+                              value: bold
+                        - type: text
+                          value: ' plot.'
+            - type: container
+              kind: figure
+              children:
+                - type: image
+                  url: files/other.png
+                  alt: Given alt text
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: captionNumber
+                          kind: figure
+                          enumerator: '2'
+                          children:
+                            - type: text
+                              value: "Figure 2:"
+                        - type: text
+                          value: Another plot.
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![](files/plot.png)\n"
+            - "\n"
+            - "*A **bold** plot.*\n"
+            - "\n"
+            - "![Given alt text](files/other.png)\n"
+            - "\n"
+            - "*Another plot.*"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
   - title: tabSet flattened to bold titles
     options:
       markdown: commonmark
