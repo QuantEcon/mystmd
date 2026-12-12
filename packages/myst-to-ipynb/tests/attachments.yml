@@ -137,6 +137,54 @@ cases:
       nbformat: 4
       nbformat_minor: 2
 
+  - title: a figure output's image that is not in the image data stays a reference
+    options:
+      markdown: commonmark
+      images: attachment
+      imageData:
+        /_static/img/plot.png:
+          mime: image/png
+          data: EEEE
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              children:
+                - type: outputs
+                  children:
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          image/png:
+                            content_type: image/png
+                            hash: aaaa
+                            path: files/aaaa.png
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: The output.
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![The output.](files/aaaa.png)\n"
+            - "\n"
+            - "*The output.*"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
   - title: attachment embedding with commonmark conversion
     options:
       markdown: commonmark

@@ -19,6 +19,13 @@ cases:
         content: outputs/ipynb-header-index.ipynb
       - path: ipynb-header/_build/exports/off.ipynb
         content: outputs/ipynb-header-off.ipynb
+  - title: ipynb commonmark export writes a figure of a cell's output as an image of the file written for it
+    cwd: ipynb-figure-output
+    args: build page.md --ipynb
+    outputs:
+      - path: ipynb-figure-output/_build/exports/page.ipynb
+        content: outputs/ipynb-figure-output.ipynb
+      - path: ipynb-figure-output/_build/exports/files/22c5e53a8a26ebc44cfd76374e799818.png
   - title: Basic tex build
     cwd: basic-tex
     args: build --tex
