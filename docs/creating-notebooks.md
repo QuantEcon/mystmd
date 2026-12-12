@@ -57,7 +57,11 @@ With `markdown: commonmark`, MyST-specific syntax is converted to plain CommonMa
 - * `` {math}`E=mc^2` `` roles
   * `$E=mc^2$` dollar math
 - * `$$` math blocks
-  * `$$...$$` (preserved), with a label kept after the closing `$$` as `(label)`
+  * `$$...$$` (preserved), with the number of a labelled equation inside it as `\tag{1}`
+- * `` {eq}`label` `` references
+  * The equation's number as text, such as `(1)`
+- * `` {cite}`key` `` and `` {cite:p}`key` `` citations
+  * The rendered citation as text, such as `Ljungqvist & Sargent (2012)`, or `(Ljungqvist & Sargent, 2012)`
 - * `:::{exercise}` and `:::{solution}` directives
   * **Exercise N** bold headers, and the solution's title in bold
 - * `:::{proof:theorem}` directives
