@@ -219,7 +219,7 @@ cases:
                           image/png:
                             content_type: image/png
                             hash: 22c5e53a8a26ebc44cfd76374e799818
-                            path: files/22c5e53a8a26ebc44cfd76374e799818.png
+                            path: ./files/22c5e53a8a26ebc44cfd76374e799818.png
                           text/plain:
                             content_type: text/plain
                             hash: a6255a8d7ac11cabe5829e143599f112
@@ -241,7 +241,7 @@ cases:
         - cell_type: markdown
           metadata: {}
           source:
-            - "![The output.](files/22c5e53a8a26ebc44cfd76374e799818.png)\n"
+            - "![The output.](./files/22c5e53a8a26ebc44cfd76374e799818.png)\n"
             - "\n"
             - "*The output.*"
       metadata:
