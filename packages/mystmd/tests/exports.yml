@@ -19,6 +19,21 @@ cases:
         content: outputs/ipynb-header-index.ipynb
       - path: ipynb-header/_build/exports/off.ipynb
         content: outputs/ipynb-header-off.ipynb
+  - title: ipynb export copies local images into ./files/, named by their content, in every image mode
+    cwd: ipynb-images
+    args: build --ipynb
+    outputs:
+      - path: ipynb-images/_build/exports/index.ipynb
+        content: outputs/ipynb-images-index.ipynb
+      - path: ipynb-images/_build/exports/commonmark.ipynb
+        content: outputs/ipynb-images-commonmark.ipynb
+      - path: ipynb-images/_build/exports/attachment.ipynb
+        content: outputs/ipynb-images-attachment.ipynb
+      - path: ipynb-images/_build/embedded/index.ipynb
+        content: outputs/ipynb-images-embedded.ipynb
+      - path: ipynb-images/_build/exports/files/plot-ee76702403cd15dbc71587365494cbe5.png
+      - path: ipynb-images/_build/exports/files/my_plot-de8889485b29bf5b442f171df8fcbf4b.png
+      - path: ipynb-images/_build/exports/files/root-6c0cf0948e03090bd23e53d44953fbfe.png
   - title: Basic tex build
     cwd: basic-tex
     args: build --tex

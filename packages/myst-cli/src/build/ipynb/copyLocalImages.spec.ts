@@ -1,34 +1,60 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISession } from '../../session/types.js';
 import { addWarningForFile } from '../../utils/addWarningForFile.js';
-import { fetchRemoteAsset } from '../../utils/fetchRemoteAsset.js';
-import { copyLocalImages } from './index';
+import { copyReferencedImages, imageCopyName, planLocalImageCopies } from './index';
 
-vi.mock('../../utils/fetchRemoteAsset.js', () => ({ fetchRemoteAsset: vi.fn() }));
 vi.mock('../../utils/addWarningForFile.js', () => ({ addWarningForFile: vi.fn() }));
 
-const COPY = /^files\/[\w-]+-[0-9a-f]+\.png$/;
+const md5 = (content: string) => createHash('md5').update(content).digest('hex');
 
-describe('copyLocalImages', () => {
+describe('imageCopyName', () => {
+  it("keeps the image's name and adds a hash of its content", () => {
+    expect(imageCopyName('plot.png', Buffer.from('PLOT'))).toBe(`plot-${md5('PLOT')}.png`);
+  });
+
+  it('reduces the name to ASCII letters, digits, ., _ and -', () => {
+    expect(imageCopyName('my plot (1).png', Buffer.from('A'))).toBe(`my_plot_1-${md5('A')}.png`);
+    expect(imageCopyName('R&D.png', Buffer.from('A'))).toBe(`R_D-${md5('A')}.png`);
+  });
+
+  it('names an image whose name has no ASCII letters or digits "image"', () => {
+    expect(imageCopyName('图表.png', Buffer.from('A'))).toBe(`image-${md5('A')}.png`);
+  });
+
+  it('shortens a long name', () => {
+    expect(imageCopyName(`${'a'.repeat(30)}.png`, Buffer.from('A'))).toBe(
+      `${'a'.repeat(20)}-${md5('A')}.png`,
+    );
+  });
+});
+
+describe('planLocalImageCopies and copyReferencedImages', () => {
   let project: string;
   let sourceFile: string;
   let exportFolder: string;
+  let filesFolder: string;
   let session: ISession;
 
-  const run = (mdast: any) =>
-    copyLocalImages(session, mdast, sourceFile, path.join(exportFolder, 'files'));
   const images = (...urls: string[]) => ({
     type: 'root',
-    children: urls.map((url) => ({ type: 'image', url })),
+    children: urls.map((url) => ({ type: 'image', url }) as { type: string; url: string }),
   });
+  /** Plans the copies, then makes those that a notebook mentioning every url refers to */
+  const run = (mdast: any) => {
+    const copies = planLocalImageCopies(session, mdast, sourceFile, filesFolder);
+    copyReferencedImages(session, sourceFile, copies, JSON.stringify(mdast));
+    return copies;
+  };
 
   beforeEach(() => {
     project = fs.mkdtempSync(path.join(os.tmpdir(), 'myst-ipynb-images-'));
     sourceFile = path.join(project, 'pages', 'index.md');
     exportFolder = path.join(project, 'exports');
+    filesFolder = path.join(exportFolder, 'files');
     fs.mkdirSync(path.join(project, 'pages', 'fig'), { recursive: true });
     fs.mkdirSync(path.join(project, '_static'));
     fs.writeFileSync(path.join(project, 'pages', 'fig', 'plot.png'), 'PLOT');
@@ -41,83 +67,132 @@ describe('copyLocalImages', () => {
 
   afterEach(() => {
     fs.rmSync(project, { recursive: true, force: true });
-    vi.mocked(fetchRemoteAsset).mockReset();
     vi.mocked(addWarningForFile).mockReset();
   });
 
-  it('copies a local image next to the export and points the image at the copy', async () => {
+  it('copies a local image into files/ and points the image at ./files/, named by its content', () => {
     const mdast = images('fig/plot.png');
-    await run(mdast);
+    run(mdast);
     const [image] = mdast.children;
-    expect(image.url).toMatch(COPY);
+    // `./files/`, as nbconvert strips a leading `files/`
+    expect(image.url).toBe(`./files/plot-${md5('PLOT')}.png`);
     // The copy resolves from the notebook, which is written in the export folder
     expect(fs.readFileSync(path.join(exportFolder, image.url), 'utf-8')).toBe('PLOT');
   });
 
-  it('copies an image written from the project root', async () => {
+  it('copies an image written from the project root', () => {
     const mdast = images('/_static/root.png');
-    await run(mdast);
+    run(mdast);
     const [image] = mdast.children;
-    expect(image.url).toMatch(COPY);
+    expect(image.url).toBe(`./files/root-${md5('ROOT')}.png`);
     expect(fs.readFileSync(path.join(exportFolder, image.url), 'utf-8')).toBe('ROOT');
   });
 
-  it('copies an image used twice once', async () => {
-    const mdast = images('fig/plot.png', 'fig/plot.png');
-    await run(mdast);
-    const [first, second] = mdast.children;
-    expect(first.url).toMatch(COPY);
-    expect(second.url).toBe(first.url);
-    expect(fs.readdirSync(path.join(exportFolder, 'files'))).toHaveLength(1);
+  it('gives a copy the same name in every build, though the file is touched', () => {
+    const first = images('fig/plot.png');
+    run(first);
+    fs.utimesSync(path.join(project, 'pages', 'fig', 'plot.png'), new Date(0), new Date(0));
+    const second = images('fig/plot.png');
+    run(second);
+    expect(second.children[0].url).toBe(first.children[0].url);
+    expect(fs.readdirSync(filesFolder)).toHaveLength(1);
   });
 
-  it("points a figure's urlSource at the copy, as the Markdown writer writes that", async () => {
+  it('copies one file once, however it is written', () => {
+    const mdast = images(
+      'fig/plot.png',
+      'fig/plot.png',
+      '/pages/fig/plot.png',
+      '../pages/fig/plot.png',
+    );
+    run(mdast);
+    const urls = new Set(mdast.children.map((image) => image.url));
+    expect(urls).toEqual(new Set([`./files/plot-${md5('PLOT')}.png`]));
+    expect(fs.readdirSync(filesFolder)).toHaveLength(1);
+  });
+
+  it('finds an image whose path has a space or a non-ASCII character, written percent-encoded', () => {
+    fs.writeFileSync(path.join(project, 'pages', 'fig', 'my plot.png'), 'SPACED');
+    fs.writeFileSync(path.join(project, 'pages', 'fig', '图表.png'), 'CHART');
+    const mdast = images('fig/my%20plot.png', `fig/${encodeURIComponent('图表')}.png`);
+    run(mdast);
+    expect(mdast.children.map((image) => image.url)).toEqual([
+      `./files/my_plot-${md5('SPACED')}.png`,
+      `./files/image-${md5('CHART')}.png`,
+    ]);
+    expect(addWarningForFile).not.toHaveBeenCalled();
+  });
+
+  it("points a figure's urlSource at the copy, as the Markdown writer writes that", () => {
     const image = { type: 'image', url: 'fig/plot.png', urlSource: 'fig/plot.png' };
-    await run({
-      type: 'root',
-      children: [{ type: 'container', kind: 'figure', children: [image] }],
-    });
-    expect(image.url).toMatch(COPY);
+    run({ type: 'root', children: [{ type: 'container', kind: 'figure', children: [image] }] });
+    expect(image.url).toBe(`./files/plot-${md5('PLOT')}.png`);
     expect(image.urlSource).toBe(image.url);
   });
 
-  it('leaves remote images and data URLs as they are, and copies nothing', async () => {
+  it('returns each copy with the image file and its own name', () => {
+    const copies = planLocalImageCopies(session, images('fig/plot.png'), sourceFile, filesFolder);
+    expect([...copies]).toEqual([
+      [
+        `./files/plot-${md5('PLOT')}.png`,
+        {
+          source: path.join(project, 'pages', 'fig', 'plot.png'),
+          destination: path.join(filesFolder, `plot-${md5('PLOT')}.png`),
+          name: 'plot.png',
+        },
+      ],
+    ]);
+  });
+
+  it('copies only the images the notebook refers to', () => {
+    const mdast = images('fig/plot.png', '/_static/root.png');
+    const copies = planLocalImageCopies(session, mdast, sourceFile, filesFolder);
+    // The first image was embedded as an attachment
+    copyReferencedImages(
+      session,
+      sourceFile,
+      copies,
+      `![](attachment:plot.png) ![](${mdast.children[1].url})`,
+    );
+    expect(fs.readdirSync(filesFolder)).toEqual([`root-${md5('ROOT')}.png`]);
+  });
+
+  it('leaves remote images and data URLs as they are, and copies nothing', () => {
     const urls = [
       'https://example.com/a.png',
       'http://example.com/b.png',
       'data:image/png;base64,AAAA',
     ];
     const mdast = images(...urls);
-    await run(mdast);
+    expect(run(mdast).size).toBe(0);
     expect(mdast.children.map((image) => image.url)).toEqual(urls);
-    expect(fetchRemoteAsset).not.toHaveBeenCalled();
     expect(fs.existsSync(exportFolder)).toBe(false);
   });
 
-  it('leaves an image that is already in the export folder, such as one made from an output', async () => {
-    fs.mkdirSync(path.join(exportFolder, 'files'), { recursive: true });
-    fs.writeFileSync(path.join(exportFolder, 'files', 'abc123.png'), 'OUTPUT');
-    const mdast = images('files/abc123.png');
-    await run(mdast);
-    expect(mdast.children[0].url).toBe('files/abc123.png');
+  it('leaves an image that is already in the export folder, such as one made from an output', () => {
+    fs.mkdirSync(filesFolder, { recursive: true });
+    fs.writeFileSync(path.join(filesFolder, 'abc123.png'), 'OUTPUT');
+    const mdast = images('./files/abc123.png');
+    run(mdast);
+    expect(mdast.children[0].url).toBe('./files/abc123.png');
     expect(addWarningForFile).not.toHaveBeenCalled();
   });
 
-  it('prefers the page’s image over an export-folder one of the same path', async () => {
+  it('prefers the page’s image over an export-folder one of the same path', () => {
     fs.mkdirSync(path.join(project, 'pages', 'files'));
     fs.writeFileSync(path.join(project, 'pages', 'files', 'x.png'), 'PAGE');
-    fs.mkdirSync(path.join(exportFolder, 'files'), { recursive: true });
-    fs.writeFileSync(path.join(exportFolder, 'files', 'x.png'), 'OUTPUT');
+    fs.mkdirSync(filesFolder, { recursive: true });
+    fs.writeFileSync(path.join(filesFolder, 'x.png'), 'OUTPUT');
     const mdast = images('files/x.png');
-    await run(mdast);
+    run(mdast);
     const [image] = mdast.children;
-    expect(image.url).toMatch(COPY);
+    expect(image.url).toBe(`./files/x-${md5('PAGE')}.png`);
     expect(fs.readFileSync(path.join(exportFolder, image.url), 'utf-8')).toBe('PAGE');
   });
 
-  it('reports an image that is not found, and keeps its path', async () => {
+  it('reports an image that is not found, and keeps its path', () => {
     const mdast = images('fig/missing.png');
-    await run(mdast);
+    run(mdast);
     expect(mdast.children[0].url).toBe('fig/missing.png');
     expect(addWarningForFile).toHaveBeenCalledWith(
       session,

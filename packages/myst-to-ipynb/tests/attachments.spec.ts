@@ -253,4 +253,14 @@ describe('embedImagesAsAttachments', () => {
       'chart.png': { 'image/png': 'DATA' },
     });
   });
+
+  test("names an attachment after the image file's name when it is given", () => {
+    const md = '![A](./files/my_plot-0123abcd.png)';
+    const imageData = {
+      './files/my_plot-0123abcd.png': { mime: 'image/png', data: 'AAAA', name: 'my plot.png' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    expect(result.md).toBe('![A](attachment:my_plot.png)');
+    expect(result.attachments).toEqual({ 'my_plot.png': { 'image/png': 'AAAA' } });
+  });
 });
