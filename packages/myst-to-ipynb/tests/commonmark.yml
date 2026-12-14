@@ -910,7 +910,7 @@ cases:
       nbformat: 4
       nbformat_minor: 2
 
-  - title: math block without a number has no tag, labelled or not
+  - title: math block that is not numbered has no tag
     options:
       markdown: commonmark
     mdast:
@@ -921,6 +921,26 @@ cases:
           label: eq-unnumbered
           identifier: eq-unnumbered
           enumerated: false
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "$$\n"
+            - "a = b\n"
+            - "$$"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: numbered math block without a label carries its number as a tag
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
         - type: math
           value: "c = d"
           enumerator: "2"
@@ -930,13 +950,8 @@ cases:
           metadata: {}
           source:
             - "$$\n"
-            - "a = b\n"
-            - "$$"
-        - cell_type: markdown
-          metadata: {}
-          source:
-            - "$$\n"
             - "c = d\n"
+            - "\\tag{2}\n"
             - "$$"
       metadata:
         language_info:
@@ -962,6 +977,83 @@ cases:
           source:
             - "$$\n"
             - "a = b \\tag{A}\n"
+            - "$$"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: math block with a starred tag gets no second one
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: math
+          value: "a = b \\tag*{(A)}"
+          label: eq-starred
+          identifier: eq-starred
+          enumerator: "1"
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "$$\n"
+            - "a = b \\tag*{(A)}\n"
+            - "$$"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: math block with a tag after an escaped percent gets no second tag
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: math
+          value: "a = 5\\% \\tag{A}"
+          label: eq-percent
+          identifier: eq-percent
+          enumerator: "1"
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "$$\n"
+            - "a = 5\\% \\tag{A}\n"
+            - "$$"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: math block with a commented-out tag gets its tag
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: math
+          value: "a = b % \\tag{A}\nc = d"
+          label: eq-commented
+          identifier: eq-commented
+          enumerator: "1"
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "$$\n"
+            - "a = b % \\tag{A}\n"
+            - "c = d\n"
+            - "\\tag{1}\n"
             - "$$"
       metadata:
         language_info:
@@ -1176,6 +1268,37 @@ cases:
           metadata: {}
           source:
             - "Equation (1) and [Figure 1](#fig-a)"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: a reference to a subequation is written as its number
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: paragraph
+          children:
+            - type: text
+              value: "Equation "
+            - type: crossReference
+              kind: subequation
+              label: eq-a
+              identifier: eq-a
+              html_id: eq-a
+              resolved: true
+              children:
+                - type: text
+                  value: (1a)
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "Equation (1a)"
       metadata:
         language_info:
           name: python

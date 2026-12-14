@@ -47,6 +47,26 @@ function transformAdmonition(node: GenericNode): GenericNode {
 }
 
 /**
+ * Whether TeX has a `\tag` or `\tag*` command, outside a `%` comment.
+ * An escaped `\%` does not start a comment, and `\\tag` is a line break and text.
+ */
+function hasTag(tex: string): boolean {
+  for (let i = 0; i < tex.length; i++) {
+    if (tex[i] === '%') {
+      const end = tex.indexOf('\n', i);
+      if (end === -1) return false;
+      i = end;
+    } else if (tex[i] === '\\') {
+      const word = /^[a-zA-Z]+/.exec(tex.slice(i + 1))?.[0];
+      if (word === 'tag') return true;
+      // A control word, or the one character of a control symbol such as `\%`
+      i += word?.length ?? 1;
+    }
+  }
+  return false;
+}
+
+/**
  * Convert a math block directive to a raw html node containing `$$...$$`.
  *
  * We use an `html` type node because mdast serializers output its `value`
@@ -64,12 +84,7 @@ function transformMathBlock(node: GenericNode): GenericNode {
   let value = node.value ?? '';
   if (node.rows) {
     value = buildRowTex(node.rows, { starred: true, injectTags: true });
-  } else if (
-    node.label &&
-    node.enumerator &&
-    node.enumerated !== false &&
-    !value.includes('\\tag')
-  ) {
+  } else if (node.enumerator && node.enumerated !== false && !hasTag(value)) {
     // On its own line, so that a trailing `%` comment cannot swallow it
     value = `${value}\n\\tag{${node.enumerator}}`;
   }
@@ -99,11 +114,12 @@ function transformCiteGroup(node: GenericNode): GenericNode {
 }
 
 /**
- * Convert a reference to an equation to its text, such as `(1)`. The equation
- * shows its number, but there is no anchor for a link to lead to.
+ * Convert a reference to an equation, or to one of its subequations, to its
+ * text, such as `(1)` or `(1a)`. The equation shows its number, but there is no
+ * anchor for a link to lead to.
  */
 function transformCrossReference(node: GenericNode): GenericNode {
-  if (node.kind === 'equation' && node.children?.length) {
+  if ((node.kind === 'equation' || node.kind === 'subequation') && node.children?.length) {
     return { type: 'root', children: node.children };
   }
   return node;
