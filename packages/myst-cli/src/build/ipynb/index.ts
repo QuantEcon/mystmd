@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import mime from 'mime-types';
 import { isUrl, tic, writeFileToFolder } from 'myst-cli-utils';
+import { RuleId } from 'myst-common';
 import type { GenericNode, GenericParent } from 'myst-common';
 import { FRONTMATTER_ALIASES, PAGE_FRONTMATTER_KEYS } from 'myst-frontmatter';
 import { writeIpynb } from 'myst-to-ipynb';
@@ -11,13 +13,21 @@ import { selectAll } from 'unist-util-select';
 import { VFile } from 'vfile';
 import { finalizeMdast } from '../../process/mdast.js';
 import type { ISession } from '../../session/types.js';
+import { addWarningForFile } from '../../utils/addWarningForFile.js';
 import { logMessagesFromVFile } from '../../utils/logging.js';
-import { transformImagesToDisk } from '../../transforms/images.js';
 import { KNOWN_IMAGE_EXTENSIONS } from '../../utils/resolveExtension.js';
 import type { ExportWithOutput, ExportFnOptions } from '../types.js';
 import { cleanOutput } from '../utils/cleanOutput.js';
 import { getFileContent } from '../utils/getFileContent.js';
 import { getSourceFolder } from '../../transforms/links.js';
+
+/**
+ * The url of the export's `files/` folder, as the notebook refers to it. It is
+ * `./files/`, not `files/`: nbconvert strips a leading `files/` from the url of
+ * an image in a Markdown cell (a convention of the classic Notebook server), so
+ * `files/plot.png` would become `plot.png` in its HTML and LaTeX.
+ */
+const FILES_URL = './files/';
 
 export async function runIpynbExport(
   session: ISession,
@@ -44,7 +54,7 @@ export async function runIpynbExport(
   const imageWriteFolder = path.join(path.dirname(output), 'files');
   await finalizeMdast(session, mdast, frontmatter, article.file, {
     imageWriteFolder,
-    imageAltOutputFolder: 'files/',
+    imageAltOutputFolder: FILES_URL,
     imageExtensions: KNOWN_IMAGE_EXTENSIONS,
     simplifyFigures: false,
     useExistingImages: true,
@@ -59,6 +69,9 @@ export async function runIpynbExport(
   if ((exportOptions as any).markdown === 'commonmark') {
     ipynbOpts.markdown = 'commonmark';
   }
+  // Every local image points at a copy in `files/`, which is made once the notebook
+  // is written, if the notebook still refers to it rather than embedding it
+  const copies = planLocalImageCopies(session, mdast, article.file, imageWriteFolder);
   if ((exportOptions as any).images === 'attachment') {
     ipynbOpts.images = 'attachment';
     // Collect image data from the AST — read files and base64-encode
@@ -67,12 +80,12 @@ export async function runIpynbExport(
       mdast,
       article.file,
       path.dirname(output),
+      copies,
     );
-  } else {
-    await copyLocalImages(session, mdast, article.file, imageWriteFolder);
   }
   const mdOut = writeIpynb(vfile, mdast as any, frontmatter, ipynbOpts);
   logMessagesFromVFile(session, mdOut);
+  copyReferencedImages(session, article.file, copies, mdOut.result as string);
   session.log.info(toc(`📓 Exported IPYNB in %s, copying to ${output}`));
   writeFileToFolder(output, mdOut.result as string);
   return { tempFolders: [] };
@@ -87,36 +100,142 @@ function decodePath(relativeUrl: string): string {
 }
 
 /**
- * Copy the page's local images into the export's `files/` folder, the folder the
- * images made from outputs are written to, and point the images at the copies.
+ * Whether `file` is a file. A path the system refuses (too long, a NUL from `%00`)
+ * is not one, so that the next way of writing the path is still tried.
+ */
+function isFile(file: string): boolean {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** A local image's copy in the export's `files/` folder */
+export type LocalImageCopy = {
+  /** The image file the page refers to */
+  source: string;
+  /** Where the copy is written */
+  destination: string;
+  /** The image file's own name, which an attachment made from it keeps */
+  name: string;
+};
+
+/**
+ * The name of an image's copy: its own name, reduced to ASCII letters, digits,
+ * `.`, `_` and `-` (as attachment names are), and a hash of its content. So
+ * `my plot.png` becomes `my_plot-<hash>.png` and `.plot.png` `plot-<hash>.png`, a
+ * file gets the same name in every checkout and build, and two paths to one file give one copy.
+ */
+export function imageCopyName(name: string, content: Buffer): string {
+  const { name: stem, ext } = path.parse(name);
+  const safe = (part: string) => part.replace(/[^A-Za-z0-9._-]+/g, '_');
+  const safeStem =
+    safe(stem)
+      // No leading `.`: Jupyter Server doesn't serve hidden files
+      .replace(/^[._]+|_+$/g, '')
+      .slice(0, 20) || 'image';
+  const hash = createHash('md5').update(content).digest('hex');
+  return `${safeStem}-${hash}${safe(ext)}`;
+}
+
+/**
+ * Point each of the page's local images at a copy in the export's `files/`
+ * folder, the folder the images made from outputs are written to, and return the
+ * copies to make, by url.
  *
  * The notebook is written away from the page, so an image's path relative to the
- * page leads nowhere from the notebook. Remote images and `data:` URLs resolve
- * from anywhere, and an image already in the export folder needs no copy; both
- * are left as they are.
+ * page leads nowhere from the notebook. A path written with a space or a
+ * non-ASCII character is percent-encoded on the node, so the decoded path is
+ * looked for too. Remote images and `data:` URLs resolve from anywhere, and an
+ * image already in the export folder needs no copy; both are left as they are.
+ * An image that is not found is reported, and keeps its path.
  */
-export async function copyLocalImages(
+export function planLocalImageCopies(
   session: ISession,
   mdast: GenericParent,
   sourceFile: string,
   imageWriteFolder: string,
-) {
+): Map<string, LocalImageCopy> {
   const exportFolder = path.dirname(imageWriteFolder);
-  await transformImagesToDisk(session, mdast, sourceFile, imageWriteFolder, {
-    altOutputFolder: 'files/',
-    filter: (image) => {
-      const url: string = image.urlSource || image.url;
-      if (!url || isUrl(url) || url.startsWith('data:')) return false;
-      const sourceFolder = getSourceFolder(url, sourceFile, session.sourcePath());
-      // A missing image is kept, so that the copy reports it
-      return (
-        fs.existsSync(path.join(sourceFolder, url)) || !fs.existsSync(path.join(exportFolder, url))
-      );
-    },
-  });
-  // The Markdown writer writes a figure's `urlSource` rather than its `url`
+  const copies = new Map<string, LocalImageCopy>();
+  const copyUrls = new Map<string, string>(); // image file → url of its copy
   (selectAll('image', mdast) as GenericNode[]).forEach((image) => {
-    if (image.urlSource) image.urlSource = image.url;
+    const url: string = image.urlSource || image.url;
+    if (!url || isUrl(url) || url.startsWith('data:')) return;
+    const paths = [...new Set([url, decodePath(url)])];
+    const sourceFolder = getSourceFolder(url, sourceFile, session.sourcePath());
+    let source: string | undefined;
+    try {
+      source = paths
+        .map((relative) => path.join(sourceFolder, relative))
+        .find((file) => isFile(file));
+      if (source && !copyUrls.has(source)) {
+        const name = path.basename(source);
+        const copyName = imageCopyName(name, fs.readFileSync(source));
+        copyUrls.set(source, `${FILES_URL}${copyName}`);
+        copies.set(`${FILES_URL}${copyName}`, {
+          source,
+          destination: path.join(imageWriteFolder, copyName),
+          name,
+        });
+      }
+    } catch (err) {
+      // An image that can't be read (no permission) keeps its path
+      const reason = (err as NodeJS.ErrnoException).code ?? (err as Error).message;
+      addWarningForFile(session, sourceFile, `Cannot read image "${url}" (${reason})`, 'error', {
+        position: image.position,
+        ruleId: RuleId.imageCopied,
+      });
+      return;
+    }
+    if (!source) {
+      if (paths.some((relative) => fs.existsSync(path.join(exportFolder, relative)))) return;
+      addWarningForFile(
+        session,
+        sourceFile,
+        `Cannot find image "${url}" in ${sourceFolder}`,
+        'error',
+        {
+          position: image.position,
+          ruleId: RuleId.imageExists,
+        },
+      );
+      return;
+    }
+    const copyUrl = copyUrls.get(source) as string;
+    image.url = copyUrl;
+    // The Markdown writer writes a figure's `urlSource` rather than its `url`
+    if (image.urlSource) image.urlSource = copyUrl;
+  });
+  return copies;
+}
+
+/**
+ * Make the copies that the written notebook refers to. An image embedded as an
+ * attachment needs no copy, and neither does one the notebook leaves out.
+ */
+export function copyReferencedImages(
+  session: ISession,
+  sourceFile: string,
+  copies: Map<string, LocalImageCopy>,
+  notebook: string,
+) {
+  copies.forEach(({ source, destination }, url) => {
+    // A copy's name holds a hash of its content, so one already there is the same image
+    if (!notebook.includes(url) || fs.existsSync(destination)) return;
+    try {
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.copyFileSync(source, destination);
+    } catch {
+      addWarningForFile(
+        session,
+        sourceFile,
+        `Error copying image "${source}" to ${path.dirname(destination)}`,
+        'error',
+        { ruleId: RuleId.imageCopied },
+      );
+    }
   });
 }
 
@@ -135,7 +254,7 @@ export async function copyLocalImages(
  *
  * URLs are resolved against the source file's folder first; if not found
  * there, against the export output folder — `finalizeMdast` rewrites
- * generated images (e.g. executed notebook outputs) to `files/...` web
+ * generated images (e.g. executed notebook outputs) to `./files/...` web
  * paths under the output folder, so those only exist at the output side.
  */
 export async function collectImageData(
@@ -143,6 +262,7 @@ export async function collectImageData(
   mdast: any,
   sourceFile: string,
   outputFolder: string,
+  copies?: Map<string, LocalImageCopy>,
 ): Promise<Record<string, ImageData>> {
   const imageData: Record<string, ImageData> = {};
   const imageNodes = selectAll('image', mdast) as any[];
@@ -161,6 +281,22 @@ export async function collectImageData(
     }
     if (seen.has(url)) return; // already processed
     seen.add(url);
+
+    // An image pointed at its copy is read from the page's file, and its
+    // attachment keeps the file's own name
+    const copy = copies?.get(url);
+    if (copy) {
+      try {
+        const buffer = await fs.promises.readFile(copy.source);
+        const mimeType = (mime.lookup(copy.source) || 'application/octet-stream') as string;
+        imageData[url] = { mime: mimeType, data: buffer.toString('base64'), name: copy.name };
+      } catch (err) {
+        session.log.warn(
+          `Could not read image for attachment embedding: ${copy.source} (${(err as NodeJS.ErrnoException).code})`,
+        );
+      }
+      return;
+    }
 
     const sourceFolder = getSourceFolder(url, sourceFile, sourcePath);
     const relativeUrl = url.replace(/^[/\\]+/, '');

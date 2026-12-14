@@ -84,7 +84,7 @@ With `markdown: commonmark`, MyST-specific syntax is converted to plain CommonMa
 
 ## Embedding images as cell attachments
 
-By default, exported notebooks reference their images as files. A local image is copied into a `files/` folder next to the notebook (`exports/files/` for `output: exports/my-document.ipynb`), and the notebook points at the copy, so keep that folder with the notebook. Remote images (http/https URLs) and `data:` URLs are left as they are. To create fully self-contained notebooks with images embedded as base64 cell attachments, set `images: attachment`:
+By default, exported notebooks reference their images as files. A local image is copied into a `files/` folder next to the notebook (`exports/files/` for `output: exports/my-document.ipynb`), and the notebook points at the copy as `./files/…`, so keep that folder with the notebook. The copy is named after the image and a hash of its content, as in `my_plot-<hash>.png` for `fig/my plot.png`, so it keeps its name from one build to the next, and an image written two ways is copied once. Remote images (http/https URLs) and `data:` URLs are left as they are, and a local image that cannot be found is reported as an error. To create fully self-contained notebooks with images embedded as base64 cell attachments, set `images: attachment`:
 
 ```{code-block} yaml
 :filename: my-document.md
@@ -101,9 +101,9 @@ With `images: attachment`:
 - Local images are read from disk and base64-encoded
 - Image references become `![alt](attachment:filename.png)`, keeping any image title. In the attachment's name, each run of characters other than ASCII letters, digits, `.`, `_` and `-` becomes `_`, as in `my_plot.png` for `my plot.png` and `caf_.png` for `café.png`, so that tools such as nbconvert find it
 - Each cell includes an `attachments` field with the image data; an image used twice in a cell is attached twice, the second time as `filename_1.png`
-- Remote images (http/https URLs) and `data:` URLs are left as references, and so is a local image that cannot be found
+- Remote images (http/https URLs) and `data:` URLs are left as references, and a local image that cannot be found is reported as an error
 
-Attachments are made for images written in Markdown image syntax, which is how `markdown: commonmark` writes figures and images, so use the two options together. With `markdown: myst`, figures and images are written as directives, and keep their paths.
+Attachments are made for images written in Markdown image syntax, which is how `markdown: commonmark` writes figures and images, so use the two options together. With `markdown: myst`, figures and images are written as directives, which can't hold attachments: they point at copies in `files/`, as with `images: reference`, so keep that folder with the notebook. A local image that is embedded is not copied.
 
 This is useful for distributing notebooks, uploading to Google Colab, or sharing via email where external image files may not be available.
 
