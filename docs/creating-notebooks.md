@@ -88,7 +88,7 @@ With `markdown: commonmark`, MyST-specific syntax is converted to plain CommonMa
 
 ## Embedding images as cell attachments
 
-By default, images in exported notebooks reference external files, with their paths as written in the source document, so the notebook shows them only where those paths lead to the files. To create fully self-contained notebooks with images embedded as base64 cell attachments, set `images: attachment`:
+By default, exported notebooks reference their images as files. A local image is copied into a `files/` folder next to the notebook (`exports/files/` for `output: exports/my-document.ipynb`), and the notebook points at the copy, so keep that folder with the notebook. Remote images (http/https URLs) and `data:` URLs are left as they are. To create fully self-contained notebooks with images embedded as base64 cell attachments, set `images: attachment`:
 
 ```{code-block} yaml
 :filename: my-document.md
@@ -103,7 +103,7 @@ exports:
 
 With `images: attachment`:
 - Local images are read from disk and base64-encoded
-- Image references become `![alt](attachment:filename.png)`, keeping any image title
+- Image references become `![alt](attachment:filename.png)`, keeping any image title. In the attachment's name, each run of characters other than ASCII letters, digits, `.`, `_` and `-` becomes `_`, as in `my_plot.png` for `my plot.png` and `caf_.png` for `café.png`, so that tools such as nbconvert find it
 - Each cell includes an `attachments` field with the image data; an image used twice in a cell is attached twice, the second time as `filename_1.png`
 - Remote images (http/https URLs) and `data:` URLs are left as references, and so is a local image that cannot be found
 
@@ -129,7 +129,7 @@ This is useful for distributing notebooks, uploading to Google Colab, or sharing
   * Markdown format for notebook cells
 - * `images`
   * `reference` (default), `attachment`
-  * How to handle images — references or embedded attachments
+  * How to handle images — references to copies in `files/`, or embedded attachments
 ```
 
 To open every exported notebook with the same cell, such as a logo header, set [`myst_to_ipynb.header`](#setting:myst_to_ipynb:header) in the project's settings.
