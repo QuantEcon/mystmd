@@ -52,7 +52,7 @@
 # Doing steps 1–3 in this order means anyone who `cat`s VERSION.yml at tag
 # `qe-v<N+1>` sees a self-consistent file (qe_version matches the tag).
 
-qe_version: qe-v16
+qe_version: qe-v17
 upstream_base: 1.15.0
 upstream_commit: 171a7ff3
 
@@ -195,32 +195,53 @@ merged_features:
     description: A project-level settings.myst_to_ipynb.header is written verbatim as the first markdown cell of every exported notebook, in both markdown modes; a page turns it off with header '' and the setting passes through extends, so a lecture series sets its notebook logo header once
     local_pr: 167
     merge_sha: 4e83f91f
-    tag: null
+    tag: qe-v17
 
   - id: 21
     name: code-cell-alt-width
     description: '{code-cell} takes alt and width for its image outputs (also from notebook cell metadata and #| comments); they go on the outputs node and onto the images, static exports size the images by them, and myst upgrade maps MyST-NB''s mystnb image.alt, image.width and figure.width to them'
     local_pr: 168
     merge_sha: 7ae8b616
-    tag: null
+    tag: qe-v17
 
   - id: 22
     name: row-numbering-starred-tags
     description: Row-numbered maths keeps a labelled starred environment unnumbered (a labelled single row with its own \tag shows and is referred to by the tag), and a row's \tag gives references plain text rather than raw TeX
     local_pr: 169
     merge_sha: 32a897bc
-    tag: null
+    tag: qe-v17
 
   - id: 23
     name: myst-upgrade-contents-depth
     description: A contents-depth rule for myst upgrade, so {contents} with depth 2 becomes depth 1 (Sphinx counts the page title as a level); a local contents is left with a notice and any other depth fails
     local_pr: 170
     merge_sha: b0f3ecb9
-    tag: null
+    tag: qe-v17
 
   - id: 24
     name: code-cell-load
     description: '{code-cell} takes load, which reads the cell''s source from a file relative to the page (or the project root with a leading /), so it is shown and executed as in MyST-NB; an empty load or an unreadable file is an error on the cell, and the file is a dependency of the page'
     local_pr: 171
     merge_sha: ea307316
-    tag: null
+    tag: qe-v17
+
+  - id: 25
+    name: ipynb-attachment-spaces-quotes
+    description: 'With images: attachment, the ipynb export embeds an image whose path has a space (written %20 or in <…>), a non-ASCII character or a literal %, or whose title has an escaped "; attachment names keep only ASCII letters, digits, ., _ and -, so every renderer finds them'
+    local_pr: 225
+    merge_sha: 5fb7cb39
+    tag: qe-v17
+
+  - id: 26
+    name: ipynb-reference-image-copies
+    description: 'With images: reference, the ipynb export copies local images into files/ next to the notebook and points the notebook at the copies, so its images resolve wherever the export folder goes; transformImagesToDisk takes an optional filter, which keeps every image when none is given'
+    local_pr: 226
+    merge_sha: 8012f022
+    tag: qe-v17
+
+  - id: 27
+    name: ipynb-image-copies-by-content
+    description: 'The ipynb export points at its image copies as ./files/... (nbconvert strips a leading files/), names each copy by a hash of its content, and copies the directive images that images: attachment cannot embed; the transformImagesToDisk filter from #226 is removed, so images.ts is upstream''s again'
+    local_pr: 232
+    merge_sha: 939707d4
+    tag: qe-v17

@@ -69,6 +69,15 @@ upstream_candidates:
       - sha: 5e9d6496
         local_pr: 172
         title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
+      - sha: 5fb7cb39
+        local_pr: 225
+        title: "ipynb export: embed images whose path has a space or whose title has a double quote"
+      - sha: 8012f022
+        local_pr: 226
+        title: "ipynb export: copy local images next to the notebook when images are references"
+      - sha: 939707d4
+        local_pr: 232
+        title: "ipynb export: `./files/` copies named by content, and copies for images attachment mode can't embed"
     depends_on: []
     upstream:
       issue: null      # the upstream report, if and when one is opened
@@ -101,6 +110,26 @@ upstream_candidates:
       (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it: port only
       those files, or their sections for this feature, on the upstream
       branch.
+
+      5fb7cb39 (#225, by kp992) embeds an attachment whose path has a
+      space, a non-ASCII character or a literal %, or whose title has an
+      escaped quote, and names attachments with safe characters only
+      (fork issue QuantEcon/mystmd#163).
+
+      8012f022 (#226, by kp992) copies local images next to the notebook
+      with images: reference (fork issue QuantEcon/mystmd#178). It added an
+      optional `filter` to upstream's `transformImagesToDisk`
+      (packages/myst-cli/src/transforms/images.ts), which 939707d4 removes
+      again: cherry-pick the two together, and images.ts ends up as
+      upstream's.
+
+      939707d4 (#232) follows a review of #225 and #226. The export finds
+      and copies each local image itself, names the copy by a hash of its
+      content, and points at it as `./files/...` (nbconvert strips a
+      leading `files/`). With images: attachment it also copies the
+      directive images that can't be embedded, and `ImageData.name` keeps
+      an attachment named after its image file. The review's other
+      suggestions are fork issue QuantEcon/mystmd#233.
 
   - id: book-mode-with-section-scope
     title: Book-style numbering (with LaTeX-style section scope and counter sharing)
@@ -617,7 +646,7 @@ upstream_candidates:
       (#167, in the myst-to-ipynb candidate) adds, so it ships after or with
       that candidate. Upstream's markdown-it-myst shifts
       positions after a --- line in a directive body; the upgrade works
-      around it, and the defect itself is for a fork issue.
+      around it; the defect itself is fork issue #198.
 
       b0f3ecb9 (#170) adds the contents-depth rule from #120's catalogue.
 
@@ -637,7 +666,8 @@ upstream_candidates:
       Before upstreaming, see QuantEcon/mystmd#191: the notebook-header
       rule matches only QuantEcon's `qe-notebook-header` id, and
       mystnb-figure writes the fork-only alt and width options. The
-      validated defects in the upgrade itself are fork issues #188-#197.
+      validated defects in the upgrade itself are fork issues #188-#197,
+      and the items deferred from its review are #199-#219.
 
   - id: code-cell-alt-width
     title: "code-cell alt and width for the cell's image outputs"
