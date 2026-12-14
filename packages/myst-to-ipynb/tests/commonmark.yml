@@ -398,6 +398,85 @@ cases:
       nbformat: 4
       nbformat_minor: 2
 
+  - title: figure whose outputs have no image is written as its caption
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              children:
+                - type: outputs
+                  children:
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          text/html:
+                            content_type: text/html
+                            hash: aaaa
+                            path: files/aaaa.html
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: error
+                        ename: ValueError
+                        evalue: no plot
+                        traceback: []
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: No image.
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "*No image.*"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: figure with neither an image nor an output keeps its empty image
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              children:
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: Nothing here.
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![Nothing here.]()\n"
+            - "\n"
+            - "*Nothing here.*"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
   - title: figure with an image is written as before
     options:
       markdown: commonmark

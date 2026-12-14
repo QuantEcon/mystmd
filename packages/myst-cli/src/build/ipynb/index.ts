@@ -4,7 +4,7 @@ import mime from 'mime-types';
 import { isUrl, tic, writeFileToFolder } from 'myst-cli-utils';
 import type { GenericNode, GenericParent } from 'myst-common';
 import { FRONTMATTER_ALIASES, PAGE_FRONTMATTER_KEYS } from 'myst-frontmatter';
-import { writeIpynb } from 'myst-to-ipynb';
+import { outputImageUrl, writeIpynb } from 'myst-to-ipynb';
 import type { IpynbOptions, ImageData } from 'myst-to-ipynb';
 import { filterKeys } from 'simple-validators';
 import { selectAll } from 'unist-util-select';
@@ -123,7 +123,8 @@ export async function copyLocalImages(
 /**
  * Collect base64-encoded image data from the mdast tree (Phase 1 of attachment embedding).
  *
- * Walks all image nodes via `selectAll('image', mdast)`, resolves their
+ * Walks all image nodes via `selectAll('image', mdast)`, and the outputs of figures,
+ * whose image `markdown: commonmark` writes as an image of its file. It resolves their
  * filesystem paths using `getSourceFolder` (handles both absolute `/_static/...`
  * and relative paths), reads the files, and base64-encodes them into a map.
  *
@@ -145,12 +146,14 @@ export async function collectImageData(
   outputFolder: string,
 ): Promise<Record<string, ImageData>> {
   const imageData: Record<string, ImageData> = {};
-  const imageNodes = selectAll('image', mdast) as any[];
+  const imageUrls = (selectAll('image', mdast) as any[]).map((img) => img.url ?? img.urlSource);
+  const outputUrls = (selectAll('container[kind=figure] output', mdast) as GenericNode[]).flatMap(
+    (output) => outputImageUrl(output) ?? [],
+  );
   const sourcePath = session.sourcePath();
   const seen = new Set<string>();
 
-  const tasks = imageNodes.map(async (img) => {
-    const url = img.url ?? img.urlSource;
+  const tasks = [...imageUrls, ...outputUrls].map(async (url) => {
     if (
       !url ||
       url.startsWith('http://') ||

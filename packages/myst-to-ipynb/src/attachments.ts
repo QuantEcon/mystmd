@@ -12,8 +12,9 @@
  *
  *   Phase 1 — AST-driven collection (myst-cli, build/ipynb/index.ts):
  *     `collectImageData()` walks AST image nodes via `selectAll('image', mdast)`,
- *     resolves filesystem paths, reads files, and base64-encodes them into a
- *     `Record<url, ImageData>` map passed to `writeIpynb` as `options.imageData`.
+ *     and the outputs of figures (see `outputImageUrl`), resolves filesystem
+ *     paths, reads files, and base64-encodes them into a `Record<url, ImageData>`
+ *     map passed to `writeIpynb` as `options.imageData`.
  *
  *   Phase 2 — Post-serialization rewriting (this module):
  *     `embedImagesAsAttachments()` runs AFTER `writeMd` has serialized the AST

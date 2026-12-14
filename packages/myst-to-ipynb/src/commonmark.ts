@@ -90,8 +90,9 @@ const OUTPUT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/svg+x
  *
  * An output holds one file per MIME type it was shown as (a plot has its PNG and its
  * `text/plain` repr), so this picks the one image among them, or `undefined` when there is none.
+ * The export reads the same file when it embeds the images as attachments.
  */
-function outputImageUrl(output: GenericNode): string | undefined {
+export function outputImageUrl(output: GenericNode): string | undefined {
   const data = output.jupyter_data?.data;
   if (!data || typeof data !== 'object') return undefined;
   const rank = (mime: string) => {
@@ -128,7 +129,8 @@ function captionText(captionNode: GenericNode): string {
  *         followed by caption paragraph if present
  *
  * A figure that embeds a notebook cell holds the cell's `outputs` instead of an image. Each
- * output that is an image is written as an image of the file the export wrote for it.
+ * output that is an image is written as an image of the file the export wrote for it, and a
+ * figure whose outputs are none (HTML, a widget, an error) is written as its caption alone.
  */
 function transformFigure(node: GenericNode): GenericNode {
   const imageNode: GenericNode | undefined = select('image', node);
@@ -136,12 +138,13 @@ function transformFigure(node: GenericNode): GenericNode {
   const legendNode: GenericNode | undefined = select('legend', node);
 
   const alt = imageNode?.alt ?? (captionNode ? captionText(captionNode) : '');
+  const outputs = imageNode ? [] : (selectAll('output', node) as GenericNode[]);
   const urls = imageNode
     ? [imageNode.urlSource ?? imageNode.url ?? '']
-    : selectAll('output', node).flatMap((output) => outputImageUrl(output as GenericNode) ?? []);
+    : outputs.flatMap((output) => outputImageUrl(output) ?? []);
 
-  // A figure with no image at all keeps the empty URL it always had.
-  const children: GenericNode[] = (urls.length ? urls : ['']).map((url) => ({
+  // A figure with no image and no output keeps the empty URL it always had.
+  const children: GenericNode[] = (urls.length || outputs.length ? urls : ['']).map((url) => ({
     type: 'image',
     url,
     alt,

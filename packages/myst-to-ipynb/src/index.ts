@@ -44,7 +44,8 @@ export interface IpynbOptions {
   /**
    * Map of image URL → { mime, data } for attachment embedding.
    * Only used when `images` is 'attachment'. Populated by `collectImageData()`
-   * in myst-cli which walks AST image nodes and reads files from disk.
+   * in myst-cli which walks AST image nodes and the outputs of figures, and reads
+   * files from disk.
    * Keys must match the image URLs as they appear in the serialized markdown
    * (e.g. '/_static/img/foo.png').
    */
@@ -330,4 +331,5 @@ const plugin: Plugin<[PageFrontmatter?, IpynbOptions?], Root, VFile> = function 
 
 export default plugin;
 export type { CommonMarkOptions } from './commonmark.js';
+export { outputImageUrl } from './commonmark.js';
 export { embedImagesAsAttachments } from './attachments.js';

@@ -25,6 +25,8 @@ cases:
     outputs:
       - path: ipynb-figure-output/_build/exports/page.ipynb
         content: outputs/ipynb-figure-output.ipynb
+      - path: ipynb-figure-output/_build/exports/attached.ipynb
+        content: outputs/ipynb-figure-output-attached.ipynb
       - path: ipynb-figure-output/_build/exports/files/22c5e53a8a26ebc44cfd76374e799818.png
   - title: Basic tex build
     cwd: basic-tex
