@@ -127,6 +127,16 @@ describe('planLocalImageCopies and copyReferencedImages', () => {
     expect(addWarningForFile).not.toHaveBeenCalled();
   });
 
+  it('finds an image whose percent-encoded path is too long for the file system, by its own name', () => {
+    // 94 bytes on disk, but about 274 percent-encoded, past the 255-byte limit on a name
+    const name = '图'.repeat(30);
+    fs.writeFileSync(path.join(project, 'pages', 'fig', `${name}.png`), 'LONG');
+    const mdast = images(`fig/${encodeURIComponent(name)}.png`);
+    run(mdast);
+    expect(mdast.children[0].url).toBe(`./files/image-${md5('LONG')}.png`);
+    expect(addWarningForFile).not.toHaveBeenCalled();
+  });
+
   it("points a figure's urlSource at the copy, as the Markdown writer writes that", () => {
     const image = { type: 'image', url: 'fig/plot.png', urlSource: 'fig/plot.png' };
     run({ type: 'root', children: [{ type: 'container', kind: 'figure', children: [image] }] });

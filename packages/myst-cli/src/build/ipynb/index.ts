@@ -99,6 +99,18 @@ function decodePath(relativeUrl: string): string {
   }
 }
 
+/**
+ * Whether `file` is a file. A path the system refuses (too long, a NUL from `%00`)
+ * is not one, so that the next way of writing the path is still tried.
+ */
+function isFile(file: string): boolean {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+  } catch {
+    return false;
+  }
+}
+
 /** A local image's copy in the export's `files/` folder */
 export type LocalImageCopy = {
   /** The image file the page refers to */
@@ -157,7 +169,7 @@ export function planLocalImageCopies(
     try {
       source = paths
         .map((relative) => path.join(sourceFolder, relative))
-        .find((file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile());
+        .find((file) => isFile(file));
       if (source && !copyUrls.has(source)) {
         const name = path.basename(source);
         const copyName = imageCopyName(name, fs.readFileSync(source));
@@ -169,7 +181,7 @@ export function planLocalImageCopies(
         });
       }
     } catch (err) {
-      // An image that can't be read (no permission, a path the system refuses) keeps its path
+      // An image that can't be read (no permission) keeps its path
       const reason = (err as NodeJS.ErrnoException).code ?? (err as Error).message;
       addWarningForFile(session, sourceFile, `Cannot read image "${url}" (${reason})`, 'error', {
         position: image.position,
