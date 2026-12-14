@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import memfs from 'memfs';
 import { collectImageData } from './index';
+import type { LocalImageCopy } from './index';
 import type { ISession } from '../../session/types.js';
 
 vi.mock('fs', () => ({ ['default']: memfs.fs }));
@@ -162,5 +163,23 @@ describe('collectImageData', () => {
       '/out',
     );
     expect(data).toEqual({});
+  });
+  it("reads an image pointed at its copy from the page's file, and names it after that file", async () => {
+    memfs.vol.fromJSON({ '/project/fig/my plot.png': 'PLOT' });
+    const url = './files/my_plot-hash.png';
+    const copies = new Map<string, LocalImageCopy>([
+      [
+        url,
+        {
+          source: '/project/fig/my plot.png',
+          destination: '/out/files/my_plot-hash.png',
+          name: 'my plot.png',
+        },
+      ],
+    ]);
+    const data = await collectImageData(session, image(url), '/project/index.md', '/out', copies);
+    expect(data).toEqual({
+      [url]: { mime: 'image/png', data: base64('PLOT'), name: 'my plot.png' },
+    });
   });
 });

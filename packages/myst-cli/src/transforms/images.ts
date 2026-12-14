@@ -212,16 +212,9 @@ export async function transformImagesToDisk(
   mdast: GenericParent,
   file: string,
   writeFolder: string,
-  opts?: {
-    altOutputFolder?: string;
-    imageExtensions?: ImageExtensions[];
-    /** Only the images this returns true for are saved; all of them, if not given */
-    filter?: (image: GenericNode) => boolean;
-  },
+  opts?: { altOutputFolder?: string; imageExtensions?: ImageExtensions[] },
 ) {
-  const images = (selectAll('image', mdast) as GenericNode[]).filter(
-    (image) => opts?.filter?.(image) ?? true,
-  );
+  const images = selectAll('image', mdast) as GenericNode[];
   await Promise.all(
     images.map(async (image) => {
       const result = await saveImageInStaticFolder(

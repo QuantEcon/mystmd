@@ -83,13 +83,17 @@ export function embedImagesAsAttachments(
     const data = imageData[unescapedUrl];
     if (!data) return fullMatch;
 
-    // Generate a unique attachment name from the basename, decoded (`my%20plot.png`
+    // Generate a unique attachment name from the image file's name, if given, or
+    // the url's basename, decoded (`my%20plot.png`
     // is `my plot.png`). Each run of characters other than ASCII letters, digits,
     // `.`, `_` and `-` becomes `_`: the name is written as a raw url, which can't
     // hold whitespace or an unmatched `)`, and renderers that percent-encode the
     // url before looking the attachment up (nbconvert) wouldn't find `café.png`
     // or `a<b>.png`. So `café.png` becomes `caf_.png`, and `img(1).png` `img_1_.png`.
-    const base = decodeName(basename(unescapedUrl)).replace(/[^A-Za-z0-9._-]+/g, '_');
+    const base = (data.name ?? decodeName(basename(unescapedUrl))).replace(
+      /[^A-Za-z0-9._-]+/g,
+      '_',
+    );
     let name = base;
     let counter = 1;
     while (usedNames.has(name)) {
