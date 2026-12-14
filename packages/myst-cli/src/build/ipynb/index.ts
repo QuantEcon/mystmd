@@ -112,15 +112,16 @@ export type LocalImageCopy = {
 /**
  * The name of an image's copy: its own name, reduced to ASCII letters, digits,
  * `.`, `_` and `-` (as attachment names are), and a hash of its content. So
- * `my plot.png` becomes `my_plot-<hash>.png`, a file gets the same name in every
- * checkout and build, and two paths to one file give one copy.
+ * `my plot.png` becomes `my_plot-<hash>.png` and `.plot.png` `plot-<hash>.png`, a
+ * file gets the same name in every checkout and build, and two paths to one file give one copy.
  */
 export function imageCopyName(name: string, content: Buffer): string {
   const { name: stem, ext } = path.parse(name);
   const safe = (part: string) => part.replace(/[^A-Za-z0-9._-]+/g, '_');
   const safeStem =
     safe(stem)
-      .replace(/^_+|_+$/g, '')
+      // No leading `.`: Jupyter Server doesn't serve hidden files
+      .replace(/^[._]+|_+$/g, '')
       .slice(0, 20) || 'image';
   const hash = createHash('md5').update(content).digest('hex');
   return `${safeStem}-${hash}${safe(ext)}`;
@@ -152,9 +153,30 @@ export function planLocalImageCopies(
     if (!url || isUrl(url) || url.startsWith('data:')) return;
     const paths = [...new Set([url, decodePath(url)])];
     const sourceFolder = getSourceFolder(url, sourceFile, session.sourcePath());
-    const source = paths
-      .map((relative) => path.join(sourceFolder, relative))
-      .find((file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile());
+    let source: string | undefined;
+    try {
+      source = paths
+        .map((relative) => path.join(sourceFolder, relative))
+        .find((file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile());
+      if (source && !copyUrls.has(source)) {
+        const name = path.basename(source);
+        const copyName = imageCopyName(name, fs.readFileSync(source));
+        copyUrls.set(source, `${FILES_URL}${copyName}`);
+        copies.set(`${FILES_URL}${copyName}`, {
+          source,
+          destination: path.join(imageWriteFolder, copyName),
+          name,
+        });
+      }
+    } catch (err) {
+      // An image that can't be read (no permission, a path the system refuses) keeps its path
+      const reason = (err as NodeJS.ErrnoException).code ?? (err as Error).message;
+      addWarningForFile(session, sourceFile, `Cannot read image "${url}" (${reason})`, 'error', {
+        position: image.position,
+        ruleId: RuleId.imageCopied,
+      });
+      return;
+    }
     if (!source) {
       if (paths.some((relative) => fs.existsSync(path.join(exportFolder, relative)))) return;
       addWarningForFile(
@@ -169,14 +191,7 @@ export function planLocalImageCopies(
       );
       return;
     }
-    let copyUrl = copyUrls.get(source);
-    if (!copyUrl) {
-      const name = path.basename(source);
-      const copyName = imageCopyName(name, fs.readFileSync(source));
-      copyUrl = `${FILES_URL}${copyName}`;
-      copyUrls.set(source, copyUrl);
-      copies.set(copyUrl, { source, destination: path.join(imageWriteFolder, copyName), name });
-    }
+    const copyUrl = copyUrls.get(source) as string;
     image.url = copyUrl;
     // The Markdown writer writes a figure's `urlSource` rather than its `url`
     if (image.urlSource) image.urlSource = copyUrl;
@@ -227,7 +242,7 @@ export function copyReferencedImages(
  *
  * URLs are resolved against the source file's folder first; if not found
  * there, against the export output folder — `finalizeMdast` rewrites
- * generated images (e.g. executed notebook outputs) to `files/...` web
+ * generated images (e.g. executed notebook outputs) to `./files/...` web
  * paths under the output folder, so those only exist at the output side.
  */
 export async function collectImageData(

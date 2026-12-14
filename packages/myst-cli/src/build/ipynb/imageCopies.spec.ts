@@ -25,6 +25,10 @@ describe('imageCopyName', () => {
     expect(imageCopyName('图表.png', Buffer.from('A'))).toBe(`image-${md5('A')}.png`);
   });
 
+  it('drops a leading dot, as Jupyter Server does not serve hidden files', () => {
+    expect(imageCopyName('.plot.png', Buffer.from('A'))).toBe(`plot-${md5('A')}.png`);
+  });
+
   it('shortens a long name', () => {
     expect(imageCopyName(`${'a'.repeat(30)}.png`, Buffer.from('A'))).toBe(
       `${'a'.repeat(20)}-${md5('A')}.png`,
@@ -189,6 +193,27 @@ describe('planLocalImageCopies and copyReferencedImages', () => {
     expect(image.url).toBe(`./files/x-${md5('PAGE')}.png`);
     expect(fs.readFileSync(path.join(exportFolder, image.url), 'utf-8')).toBe('PAGE');
   });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'reports an image that cannot be read, keeps its path, and goes on to the next',
+    () => {
+      fs.writeFileSync(path.join(project, 'pages', 'fig', 'locked.png'), 'LOCKED');
+      fs.chmodSync(path.join(project, 'pages', 'fig', 'locked.png'), 0o000);
+      const mdast = images('fig/locked.png', 'fig/plot.png');
+      run(mdast);
+      expect(mdast.children.map((image) => image.url)).toEqual([
+        'fig/locked.png',
+        `./files/plot-${md5('PLOT')}.png`,
+      ]);
+      expect(addWarningForFile).toHaveBeenCalledWith(
+        session,
+        sourceFile,
+        expect.stringContaining('fig/locked.png'),
+        'error',
+        expect.objectContaining({ ruleId: 'image-copied' }),
+      );
+    },
+  );
 
   it('reports an image that is not found, and keeps its path', () => {
     const mdast = images('fig/missing.png');
