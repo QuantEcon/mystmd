@@ -73,6 +73,14 @@ export async function runIpynbExport(
   return { tempFolders: [] };
 }
 
+function decodePath(relativeUrl: string): string {
+  try {
+    return decodeURIComponent(relativeUrl);
+  } catch {
+    return relativeUrl; // Not percent-encoded, e.g. a file name with a literal `%`
+  }
+}
+
 /**
  * Collect base64-encoded image data from the mdast tree (Phase 1 of attachment embedding).
  *
@@ -91,7 +99,7 @@ export async function runIpynbExport(
  * generated images (e.g. executed notebook outputs) to `files/...` web
  * paths under the output folder, so those only exist at the output side.
  */
-async function collectImageData(
+export async function collectImageData(
   session: ISession,
   mdast: any,
   sourceFile: string,
@@ -117,7 +125,12 @@ async function collectImageData(
 
     const sourceFolder = getSourceFolder(url, sourceFile, sourcePath);
     const relativeUrl = url.replace(/^[/\\]+/, '');
-    const candidates = [path.join(sourceFolder, relativeUrl), path.join(outputFolder, relativeUrl)];
+    // A path written with a space is percent-encoded on the node (`my%20plot.png`),
+    // so look for the decoded file name too.
+    const relativeUrls = [...new Set([relativeUrl, decodePath(relativeUrl)])];
+    const candidates = [sourceFolder, outputFolder].flatMap((folder) =>
+      relativeUrls.map((relative) => path.join(folder, relative)),
+    );
 
     for (const filePath of candidates) {
       try {

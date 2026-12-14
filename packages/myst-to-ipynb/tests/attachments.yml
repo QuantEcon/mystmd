@@ -174,3 +174,49 @@ cases:
           name: python
       nbformat: 4
       nbformat_minor: 2
+
+  - title: attachment embedding for a path with a space and a title with quotes
+    options:
+      markdown: commonmark
+      images: attachment
+      imageData:
+        fig/my plot.png:
+          mime: image/png
+          data: FFFF
+        fig/plot.png:
+          mime: image/png
+          data: GGGG
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: paragraph
+              children:
+                - type: image
+                  url: fig/my plot.png
+                  alt: Spaced
+            - type: paragraph
+              children:
+                - type: image
+                  url: fig/plot.png
+                  alt: Quoted
+                  title: The "best" plot
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          attachments:
+            my_plot.png:
+              image/png: FFFF
+            plot.png:
+              image/png: GGGG
+          source:
+            - "![Spaced](attachment:my_plot.png)\n"
+            - "\n"
+            - '![Quoted](attachment:plot.png "The \"best\" plot")'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2

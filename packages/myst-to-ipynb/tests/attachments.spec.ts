@@ -101,9 +101,144 @@ describe('embedImagesAsAttachments', () => {
       '/_static/img(1).png': { mime: 'image/png', data: 'base64data' },
     };
     const result = embedImagesAsAttachments(md, imageData);
-    expect(result.md).toBe('![Chart](attachment:img(1).png)');
+    // Parentheses become `_`, like any character outside the safe set.
+    expect(result.md).toBe('![Chart](attachment:img_1_.png)');
     expect(result.attachments).toEqual({
-      'img(1).png': { 'image/png': 'base64data' },
+      'img_1_.png': { 'image/png': 'base64data' },
+    });
+  });
+
+  test('embeds an image whose path has a space, written in angle brackets', () => {
+    const md = '![Plot](<fig/my plot.png>)';
+    const imageData = {
+      'fig/my plot.png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    // The space becomes `_`: a raw url can't hold whitespace.
+    expect(result.md).toBe('![Plot](attachment:my_plot.png)');
+    expect(result.attachments).toEqual({
+      'my_plot.png': { 'image/png': 'AAAA' },
+    });
+  });
+
+  test('embeds an angle-bracketed path with a title and parentheses', () => {
+    const md = '![Plot](<fig/my (plot).png> "A plot")';
+    const imageData = {
+      'fig/my (plot).png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    expect(result.md).toBe('![Plot](attachment:my_plot_.png "A plot")');
+    expect(result.attachments).toEqual({
+      'my_plot_.png': { 'image/png': 'AAAA' },
+    });
+  });
+
+  test('unescapes angle brackets in an angle-bracketed path', () => {
+    const md = '![Plot](<fig/a b\\<c\\>.png>)';
+    const imageData = {
+      'fig/a b<c>.png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    expect(result.md).toBe('![Plot](attachment:a_b_c_.png)');
+    expect(result.attachments).toEqual({
+      'a_b_c_.png': { 'image/png': 'AAAA' },
+    });
+  });
+
+  test('embeds an image whose title has escaped double quotes', () => {
+    const md = '![Plot](fig/plot.png "The \\"best\\" plot")';
+    const imageData = {
+      'fig/plot.png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    expect(result.md).toBe('![Plot](attachment:plot.png "The \\"best\\" plot")');
+    expect(result.attachments).toEqual({
+      'plot.png': { 'image/png': 'AAAA' },
+    });
+  });
+
+  test('embeds an image with both a spaced path and a quoted title', () => {
+    const md = '![Plot](<fig/my plot.png> "The \\"best\\" plot")';
+    const imageData = {
+      'fig/my plot.png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    expect(result.md).toBe('![Plot](attachment:my_plot.png "The \\"best\\" plot")');
+    expect(result.attachments).toEqual({
+      'my_plot.png': { 'image/png': 'AAAA' },
+    });
+  });
+
+  test('leaves an angle-bracketed image not in imageData untouched', () => {
+    const md = '![A](<fig/my a.png>) and ![B](<fig/my b.png> "t")';
+    const imageData = {
+      'fig/my b.png': { mime: 'image/png', data: 'BBBB' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    // The first image is left as written, and doesn't take in the second.
+    expect(result.md).toBe('![A](<fig/my a.png>) and ![B](attachment:my_b.png "t")');
+    expect(result.attachments).toEqual({
+      'my_b.png': { 'image/png': 'BBBB' },
+    });
+  });
+
+  test('names the attachment from the decoded file name of a percent-encoded path', () => {
+    const md = '![Plot](fig/my%20plot%20\\(1\\).png "A plot")';
+    const imageData = {
+      'fig/my%20plot%20(1).png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    expect(result.md).toBe('![Plot](attachment:my_plot_1_.png "A plot")');
+    expect(result.attachments).toEqual({
+      'my_plot_1_.png': { 'image/png': 'AAAA' },
+    });
+  });
+
+  test('names a non-ASCII file name with `_`, as nbconvert looks up the encoded name', () => {
+    const md = '![Plot](fig/caf%C3%A9.png)';
+    const imageData = {
+      'fig/caf%C3%A9.png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    expect(result.md).toBe('![Plot](attachment:caf_.png)');
+    expect(result.attachments).toEqual({
+      'caf_.png': { 'image/png': 'AAAA' },
+    });
+  });
+
+  test('names a percent-encoded unmatched parenthesis with `_`', () => {
+    const md = '![Plot](fig/plot%29.png)';
+    const imageData = {
+      'fig/plot%29.png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    // A raw `)` would end the url: `![Plot](attachment:plot).png)`.
+    expect(result.md).toBe('![Plot](attachment:plot_.png)');
+    expect(result.attachments).toEqual({
+      'plot_.png': { 'image/png': 'AAAA' },
+    });
+  });
+
+  test('names a file name that is not valid percent-encoding', () => {
+    const md = '![Plot](fig/100%.png)';
+    const imageData = {
+      'fig/100%.png': { mime: 'image/png', data: 'AAAA' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    expect(result.md).toBe('![Plot](attachment:100_.png)');
+  });
+
+  test('keeps attachment names unique when a space makes two names equal', () => {
+    const md = '![A](<dir/my plot.png>)\n\n![B](dir/my_plot.png)';
+    const imageData = {
+      'dir/my plot.png': { mime: 'image/png', data: 'AAAA' },
+      'dir/my_plot.png': { mime: 'image/png', data: 'BBBB' },
+    };
+    const result = embedImagesAsAttachments(md, imageData);
+    expect(result.md).toBe('![A](attachment:my_plot.png)\n\n![B](attachment:my_plot_1.png)');
+    expect(result.attachments).toEqual({
+      'my_plot.png': { 'image/png': 'AAAA' },
+      'my_plot_1.png': { 'image/png': 'BBBB' },
     });
   });
 
