@@ -1,130 +1,97 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import memfs from 'memfs';
+import { collectImageData } from './index';
 import type { ISession } from '../../session/types.js';
-import { addWarningForFile } from '../../utils/addWarningForFile.js';
-import { fetchRemoteAsset } from '../../utils/fetchRemoteAsset.js';
-import { copyLocalImages } from './index';
 
-vi.mock('../../utils/fetchRemoteAsset.js', () => ({ fetchRemoteAsset: vi.fn() }));
-vi.mock('../../utils/addWarningForFile.js', () => ({ addWarningForFile: vi.fn() }));
+vi.mock('fs', () => ({ ['default']: memfs.fs }));
 
-const COPY = /^files\/[\w-]+-[0-9a-f]+\.png$/;
+beforeEach(() => memfs.vol.reset());
 
-describe('copyLocalImages', () => {
-  let project: string;
-  let sourceFile: string;
-  let exportFolder: string;
-  let session: ISession;
+const session = {
+  sourcePath: () => '/project',
+  log: { warn: vi.fn(), debug: vi.fn() },
+} as unknown as ISession;
 
-  const run = (mdast: any) =>
-    copyLocalImages(session, mdast, sourceFile, path.join(exportFolder, 'files'));
-  const images = (...urls: string[]) => ({
-    type: 'root',
-    children: urls.map((url) => ({ type: 'image', url })),
-  });
+const image = (url: string) => ({ type: 'root', children: [{ type: 'image', url }] });
+const base64 = (content: string) => Buffer.from(content).toString('base64');
 
-  beforeEach(() => {
-    project = fs.mkdtempSync(path.join(os.tmpdir(), 'myst-ipynb-images-'));
-    sourceFile = path.join(project, 'pages', 'index.md');
-    exportFolder = path.join(project, 'exports');
-    fs.mkdirSync(path.join(project, 'pages', 'fig'), { recursive: true });
-    fs.mkdirSync(path.join(project, '_static'));
-    fs.writeFileSync(path.join(project, 'pages', 'fig', 'plot.png'), 'PLOT');
-    fs.writeFileSync(path.join(project, '_static', 'root.png'), 'ROOT');
-    session = {
-      log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-      sourcePath: () => project,
-    } as unknown as ISession;
-  });
-
-  afterEach(() => {
-    fs.rmSync(project, { recursive: true, force: true });
-    vi.mocked(fetchRemoteAsset).mockReset();
-    vi.mocked(addWarningForFile).mockReset();
-  });
-
-  it('copies a local image next to the export and points the image at the copy', async () => {
-    const mdast = images('fig/plot.png');
-    await run(mdast);
-    const [image] = mdast.children;
-    expect(image.url).toMatch(COPY);
-    // The copy resolves from the notebook, which is written in the export folder
-    expect(fs.readFileSync(path.join(exportFolder, image.url), 'utf-8')).toBe('PLOT');
-  });
-
-  it('copies an image written from the project root', async () => {
-    const mdast = images('/_static/root.png');
-    await run(mdast);
-    const [image] = mdast.children;
-    expect(image.url).toMatch(COPY);
-    expect(fs.readFileSync(path.join(exportFolder, image.url), 'utf-8')).toBe('ROOT');
-  });
-
-  it('copies an image used twice once', async () => {
-    const mdast = images('fig/plot.png', 'fig/plot.png');
-    await run(mdast);
-    const [first, second] = mdast.children;
-    expect(first.url).toMatch(COPY);
-    expect(second.url).toBe(first.url);
-    expect(fs.readdirSync(path.join(exportFolder, 'files'))).toHaveLength(1);
-  });
-
-  it("points a figure's urlSource at the copy, as the Markdown writer writes that", async () => {
-    const image = { type: 'image', url: 'fig/plot.png', urlSource: 'fig/plot.png' };
-    await run({
-      type: 'root',
-      children: [{ type: 'container', kind: 'figure', children: [image] }],
-    });
-    expect(image.url).toMatch(COPY);
-    expect(image.urlSource).toBe(image.url);
-  });
-
-  it('leaves remote images and data URLs as they are, and copies nothing', async () => {
-    const urls = [
-      'https://example.com/a.png',
-      'http://example.com/b.png',
-      'data:image/png;base64,AAAA',
-    ];
-    const mdast = images(...urls);
-    await run(mdast);
-    expect(mdast.children.map((image) => image.url)).toEqual(urls);
-    expect(fetchRemoteAsset).not.toHaveBeenCalled();
-    expect(fs.existsSync(exportFolder)).toBe(false);
-  });
-
-  it('leaves an image that is already in the export folder, such as one made from an output', async () => {
-    fs.mkdirSync(path.join(exportFolder, 'files'), { recursive: true });
-    fs.writeFileSync(path.join(exportFolder, 'files', 'abc123.png'), 'OUTPUT');
-    const mdast = images('files/abc123.png');
-    await run(mdast);
-    expect(mdast.children[0].url).toBe('files/abc123.png');
-    expect(addWarningForFile).not.toHaveBeenCalled();
-  });
-
-  it('prefers the page’s image over an export-folder one of the same path', async () => {
-    fs.mkdirSync(path.join(project, 'pages', 'files'));
-    fs.writeFileSync(path.join(project, 'pages', 'files', 'x.png'), 'PAGE');
-    fs.mkdirSync(path.join(exportFolder, 'files'), { recursive: true });
-    fs.writeFileSync(path.join(exportFolder, 'files', 'x.png'), 'OUTPUT');
-    const mdast = images('files/x.png');
-    await run(mdast);
-    const [image] = mdast.children;
-    expect(image.url).toMatch(COPY);
-    expect(fs.readFileSync(path.join(exportFolder, image.url), 'utf-8')).toBe('PAGE');
-  });
-
-  it('reports an image that is not found, and keeps its path', async () => {
-    const mdast = images('fig/missing.png');
-    await run(mdast);
-    expect(mdast.children[0].url).toBe('fig/missing.png');
-    expect(addWarningForFile).toHaveBeenCalledWith(
+describe('collectImageData', () => {
+  it('reads an image next to the page, keyed by the url as written', async () => {
+    memfs.vol.fromJSON({ '/project/fig/plot.png': 'PLOT' });
+    const data = await collectImageData(
       session,
-      sourceFile,
-      expect.stringContaining('fig/missing.png'),
-      'error',
-      expect.objectContaining({ ruleId: 'image-exists' }),
+      image('fig/plot.png'),
+      '/project/index.md',
+      '/out',
     );
+    expect(data).toEqual({ 'fig/plot.png': { mime: 'image/png', data: base64('PLOT') } });
+  });
+  it('reads an image whose path has a space', async () => {
+    memfs.vol.fromJSON({ '/project/fig/my plot.png': 'SPACED' });
+    const data = await collectImageData(
+      session,
+      image('fig/my plot.png'),
+      '/project/index.md',
+      '/out',
+    );
+    expect(data).toEqual({ 'fig/my plot.png': { mime: 'image/png', data: base64('SPACED') } });
+  });
+  it('reads an image whose percent-encoded path stands for a space', async () => {
+    memfs.vol.fromJSON({ '/project/fig/my plot (1).png': 'SPACED' });
+    const data = await collectImageData(
+      session,
+      image('fig/my%20plot%20(1).png'),
+      '/project/index.md',
+      '/out',
+    );
+    // Keyed by the url on the node, which is what the Markdown writer writes.
+    expect(data).toEqual({
+      'fig/my%20plot%20(1).png': { mime: 'image/png', data: base64('SPACED') },
+    });
+  });
+  it('reads a percent-encoded path from the project root', async () => {
+    memfs.vol.fromJSON({ '/project/_static/my plot.png': 'ROOT' });
+    const data = await collectImageData(
+      session,
+      image('/_static/my%20plot.png'),
+      '/project/lectures/index.md',
+      '/out',
+    );
+    expect(data).toEqual({
+      '/_static/my%20plot.png': { mime: 'image/png', data: base64('ROOT') },
+    });
+  });
+  it('prefers a file named as written over the decoded name', async () => {
+    memfs.vol.fromJSON({
+      '/project/fig/a%20b.png': 'LITERAL',
+      '/project/fig/a b.png': 'DECODED',
+    });
+    const data = await collectImageData(
+      session,
+      image('fig/a%20b.png'),
+      '/project/index.md',
+      '/out',
+    );
+    expect(data['fig/a%20b.png'].data).toBe(base64('LITERAL'));
+  });
+  it('reads a file name with a literal percent sign', async () => {
+    memfs.vol.fromJSON({ '/project/fig/100%.png': 'PERCENT' });
+    const data = await collectImageData(
+      session,
+      image('fig/100%.png'),
+      '/project/index.md',
+      '/out',
+    );
+    expect(data).toEqual({ 'fig/100%.png': { mime: 'image/png', data: base64('PERCENT') } });
+  });
+  it('leaves out an image that is not found', async () => {
+    memfs.vol.fromJSON({});
+    const data = await collectImageData(
+      session,
+      image('fig/missing%20plot.png'),
+      '/project/index.md',
+      '/out',
+    );
+    expect(data).toEqual({});
   });
 });
