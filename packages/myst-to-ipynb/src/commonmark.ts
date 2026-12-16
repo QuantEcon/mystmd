@@ -12,6 +12,7 @@
 
 import type { GenericNode } from 'myst-common';
 import { toText } from 'myst-common';
+import { buildRowTex } from 'myst-transforms';
 import { select } from 'unist-util-select';
 
 /**
@@ -46,22 +47,82 @@ function transformAdmonition(node: GenericNode): GenericNode {
 }
 
 /**
+ * Whether TeX has a `\tag` or `\tag*` command, outside a `%` comment.
+ * An escaped `\%` does not start a comment, and `\\tag` is a line break and text.
+ */
+function hasTag(tex: string): boolean {
+  for (let i = 0; i < tex.length; i++) {
+    if (tex[i] === '%') {
+      const end = tex.indexOf('\n', i);
+      if (end === -1) return false;
+      i = end;
+    } else if (tex[i] === '\\') {
+      const word = /^[a-zA-Z]+/.exec(tex.slice(i + 1))?.[0];
+      if (word === 'tag') return true;
+      // A control word, or the one character of a control symbol such as `\%`
+      i += word?.length ?? 1;
+    }
+  }
+  return false;
+}
+
+/**
  * Convert a math block directive to a raw html node containing `$$...$$`.
  *
  * We use an `html` type node because mdast serializers output its `value`
  * as-is, without escaping underscores or other special characters that
  * commonly appear in LaTeX expressions.
  *
- * Input:  { type: 'math', value: 'E=mc^2', label: '...' }
- * Output: { type: 'html', value: '$$\nE=mc^2\n$$' }
+ * A numbered equation carries its number as a `\tag{N}`, as Jupyter has no
+ * syntax for a `(label)` after the closing `$$`. The rows of an `align`,
+ * `gather` or `alignat` each take their own number, as they do on a site.
+ *
+ * Input:  { type: 'math', value: 'E=mc^2', label: 'eq', enumerator: '1' }
+ * Output: { type: 'html', value: '$$\nE=mc^2\n\\tag{1}\n$$' }
  */
 function transformMathBlock(node: GenericNode): GenericNode {
-  const value = node.value ?? '';
-  const labelComment = node.label ? ` (${node.label})` : '';
+  let value = node.value ?? '';
+  if (node.rows) {
+    value = buildRowTex(node.rows, { starred: true, injectTags: true });
+  } else if (node.enumerator && node.enumerated !== false && !hasTag(value)) {
+    // On its own line, so that a trailing `%` comment cannot swallow it
+    value = `${value}\n\\tag{${node.enumerator}}`;
+  }
   return {
     type: 'html',
-    value: `$$\n${value}\n$$${labelComment}`,
+    value: `$$\n${value}\n$$`,
   };
+}
+
+/**
+ * Convert a citation to its rendered text, such as `Ljungqvist & Sargent (2012)`.
+ * A citation that did not resolve has no text, so it is written as its key.
+ */
+function transformCite(node: GenericNode): GenericNode {
+  return { type: 'text', value: toText(node) || node.label || '' };
+}
+
+/**
+ * Convert a citation group to text: `(A; B)` when parenthetical, `A, B` when
+ * narrative. Its citations are text by now, as children are transformed first.
+ */
+function transformCiteGroup(node: GenericNode): GenericNode {
+  const narrative = node.kind === 'narrative';
+  const text = (node.children ?? []).map((child: GenericNode) => toText(child));
+  const joined = text.join(narrative ? ', ' : '; ');
+  return { type: 'text', value: narrative ? joined : `(${joined})` };
+}
+
+/**
+ * Convert a reference to an equation, or to one of its subequations, to its
+ * text, such as `(1)` or `(1a)`. The equation shows its number, but there is no
+ * anchor for a link to lead to.
+ */
+function transformCrossReference(node: GenericNode): GenericNode {
+  if ((node.kind === 'equation' || node.kind === 'subequation') && node.children?.length) {
+    return { type: 'root', children: node.children };
+  }
+  return node;
 }
 
 /**
@@ -443,6 +504,12 @@ function transformNode(node: GenericNode, dropSolutions: boolean): GenericNode |
       return transformMathBlock(node);
     case 'inlineMath':
       return transformInlineMath(node);
+    case 'cite':
+      return transformCite(node);
+    case 'citeGroup':
+      return transformCiteGroup(node);
+    case 'crossReference':
+      return transformCrossReference(node);
     case 'container':
       if (node.kind === 'figure') return transformFigure(node);
       if (node.kind === 'table') return transformTableContainer(node);
