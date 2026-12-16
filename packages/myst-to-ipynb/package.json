@@ -41,6 +41,7 @@
     "myst-spec": "^0.0.7",
     "myst-spec-ext": "^1.13.0",
     "myst-to-md": "^1.1.0",
+    "myst-transforms": "^1.4.1",
     "unified": "^11.0.5",
     "unist-util-select": "^5.1.0",
     "vfile": "^6.0.3"
