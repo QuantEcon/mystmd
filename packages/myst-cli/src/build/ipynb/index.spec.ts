@@ -14,6 +14,28 @@ const session = {
 } as unknown as ISession;
 
 const image = (url: string) => ({ type: 'root', children: [{ type: 'image', url }] });
+/** An output holding a file for each MIME type, as `{ 'image/png': 'files/a.png' }` */
+const output = (paths: Record<string, string>) => ({
+  type: 'output',
+  children: [],
+  jupyter_data: {
+    output_type: 'display_data',
+    metadata: {},
+    data: Object.fromEntries(
+      Object.entries(paths).map(([mime, path]) => [mime, { content_type: mime, path }]),
+    ),
+  },
+});
+const figureOf = (...outputs: any[]) => ({
+  type: 'root',
+  children: [
+    {
+      type: 'container',
+      kind: 'figure',
+      children: [{ type: 'outputs', children: outputs }],
+    },
+  ],
+});
 const base64 = (content: string) => Buffer.from(content).toString('base64');
 
 describe('collectImageData', () => {
@@ -84,6 +106,53 @@ describe('collectImageData', () => {
       '/out',
     );
     expect(data).toEqual({ 'fig/100%.png': { mime: 'image/png', data: base64('PERCENT') } });
+  });
+  it('reads the image file of a figure output from the export folder', async () => {
+    memfs.vol.fromJSON({ '/out/files/aaaa.png': 'PLOT', '/out/files/aaaa.txt': 'REPR' });
+    const data = await collectImageData(
+      session,
+      figureOf(output({ 'image/png': 'files/aaaa.png', 'text/plain': 'files/aaaa.txt' })),
+      '/project/index.md',
+      '/out',
+    );
+    expect(data).toEqual({ 'files/aaaa.png': { mime: 'image/png', data: base64('PLOT') } });
+  });
+  it('reads the one image of an output that the figure is written with', async () => {
+    memfs.vol.fromJSON({ '/out/files/a.png': 'PNG', '/out/files/a.svg': 'SVG' });
+    const data = await collectImageData(
+      session,
+      figureOf(output({ 'image/svg+xml': 'files/a.svg', 'image/png': 'files/a.png' })),
+      '/project/index.md',
+      '/out',
+    );
+    expect(Object.keys(data)).toEqual(['files/a.png']);
+  });
+  it('reads the image of each output of a figure', async () => {
+    memfs.vol.fromJSON({ '/out/files/a.png': 'A', '/out/files/b.png': 'B' });
+    const data = await collectImageData(
+      session,
+      figureOf(
+        output({ 'image/png': 'files/a.png' }),
+        output({ 'text/html': 'files/c.html' }),
+        output({ 'image/png': 'files/b.png' }),
+      ),
+      '/project/index.md',
+      '/out',
+    );
+    expect(Object.keys(data)).toEqual(['files/a.png', 'files/b.png']);
+  });
+  it('leaves out the outputs that are not in a figure', async () => {
+    memfs.vol.fromJSON({ '/out/files/a.png': 'A' });
+    const data = await collectImageData(
+      session,
+      {
+        type: 'root',
+        children: [{ type: 'outputs', children: [output({ 'image/png': 'files/a.png' })] }],
+      },
+      '/project/index.md',
+      '/out',
+    );
+    expect(data).toEqual({});
   });
   it('leaves out an image that is not found', async () => {
     memfs.vol.fromJSON({});

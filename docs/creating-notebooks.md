@@ -67,7 +67,7 @@ With `markdown: commonmark`, MyST-specific syntax is converted to plain CommonMa
 - * `:::{proof:theorem}` directives
   * **Theorem N** bold headers
 - * Figures with captions
-  * `![alt](url)` with italic caption
+  * `![alt](url)` with italic caption. A figure of a notebook cell's output (`{figure} #label`) is an image of the file the export wrote for each image output, such as `./files/<hash>.png`, with the caption as its alt text; a figure with no image output is its caption alone
 - * Tables with captions
   * The table, with its caption in bold above it
 - * Tab sets
@@ -102,7 +102,7 @@ exports:
 ```
 
 With `images: attachment`:
-- Local images are read from disk and base64-encoded
+- Local images are read from disk and base64-encoded, including the image files of a cell's output in a figure
 - Image references become `![alt](attachment:filename.png)`, keeping any image title. In the attachment's name, each run of characters other than ASCII letters, digits, `.`, `_` and `-` becomes `_`, as in `my_plot.png` for `my plot.png` and `caf_.png` for `café.png`, so that tools such as nbconvert find it
 - Each cell includes an `attachments` field with the image data; an image used twice in a cell is attached twice, the second time as `filename_1.png`
 - Remote images (http/https URLs) and `data:` URLs are left as references, and a local image that cannot be found is reported as an error
