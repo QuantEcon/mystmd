@@ -132,7 +132,7 @@ Adding an object of `myst_to_ipynb` to the settings controls what every [noteboo
 
 (setting:myst_to_ipynb:header)=
 header
-: Markdown written as the first cell of every exported notebook, for example a logo that links to your site. The cell holds the string exactly as written: it is not parsed as MyST or converted to CommonMark (with `markdown: commonmark`), and an image in it stays a link (with `images: attachment`).
+: Markdown written as the first cell of every exported notebook, for example a logo that links to your site. The cell holds the string exactly as written: it is not parsed as MyST or converted to CommonMark, and an image in it stays a link, whatever the export's `images` option: it is neither embedded nor copied.
 
     ```{code-block} yaml
     :filename: myst.yml

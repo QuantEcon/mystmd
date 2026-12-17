@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import memfs from 'memfs';
-import { collectImageData } from './index';
+import { collectImageData, exportOption } from './index';
 import type { LocalImageCopy } from './index';
 import type { ISession } from '../../session/types.js';
+import type { ExportWithOutput } from '../types.js';
+import { addWarningForFile } from '../../utils/addWarningForFile.js';
 
 vi.mock('fs', () => ({ ['default']: memfs.fs }));
+vi.mock('../../utils/addWarningForFile.js', () => ({ addWarningForFile: vi.fn() }));
 
 beforeEach(() => memfs.vol.reset());
 
@@ -181,5 +184,45 @@ describe('collectImageData', () => {
     expect(data).toEqual({
       [url]: { mime: 'image/png', data: base64('PLOT'), name: 'my plot.png' },
     });
+  });
+});
+
+describe('exportOption', () => {
+  const VALUES = ['inline', 'attachment', 'reference'] as const;
+  const opts = (extra: Record<string, any>) =>
+    ({
+      format: 'ipynb',
+      output: 'out.ipynb',
+      articles: [],
+      ...extra,
+    }) as unknown as ExportWithOutput;
+  beforeEach(() => vi.mocked(addWarningForFile).mockClear());
+
+  it('gives the default, the first value, when the option is not set', () => {
+    expect(exportOption(session, 'page.md', opts({}), 'images', VALUES)).toBe('inline');
+    expect(exportOption(session, 'page.md', opts({ images: null }), 'images', VALUES)).toBe(
+      'inline',
+    );
+    expect(addWarningForFile).not.toHaveBeenCalled();
+  });
+
+  it('gives a value that is allowed', () => {
+    expect(exportOption(session, 'page.md', opts({ images: 'reference' }), 'images', VALUES)).toBe(
+      'reference',
+    );
+    expect(addWarningForFile).not.toHaveBeenCalled();
+  });
+
+  it('reports any other value, and gives the default', () => {
+    expect(exportOption(session, 'page.md', opts({ images: 'inlne' }), 'images', VALUES)).toBe(
+      'inline',
+    );
+    expect(addWarningForFile).toHaveBeenCalledWith(
+      session,
+      'page.md',
+      'Unknown ipynb export option images: "inlne" (use inline, attachment, reference); using inline',
+      'warn',
+      expect.objectContaining({ ruleId: 'valid-frontmatter-export-list' }),
+    );
   });
 });

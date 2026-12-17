@@ -6,9 +6,13 @@ Part of the [mystmd](https://github.com/jupyter-book/mystmd) monorepo.
 
 ## Features
 
-- **MyST markdown** (default) — preserves MyST syntax for use with [jupyterlab-myst](https://github.com/jupyter-book/jupyterlab-myst)
-- **CommonMark markdown** (`markdown: commonmark`) — converts MyST directives/roles to plain CommonMark for vanilla Jupyter, JupyterLab, and Google Colab
-- **Image attachments** (`images: attachment`) — embeds local images as base64 cell attachments for self-contained notebooks
+- **CommonMark markdown** (`markdown: commonmark`, the default in `myst build`) — converts MyST directives/roles to plain CommonMark for Jupyter Notebook, JupyterLab and Google Colab
+- **MyST markdown** (`markdown: myst`) — preserves MyST syntax for use with [jupyterlab-myst](https://github.com/jupyter-book/jupyterlab-myst)
+- **Inline images** (`images: inline`, the default in `myst build`) — writes local images as `data:` URLs in their cells, for self-contained notebooks that Colab shows too
+- **Image attachments** (`images: attachment`) — embeds local images as base64 cell attachments, which Colab doesn't show
+- **Images as files** (`images: reference`) — links to copies of local images in a `files/` folder next to the notebook
+
+When `writeIpynb` is called directly, its defaults are `markdown: 'myst'` and `images: 'reference'`; `myst build` passes the image data for `inline` and `attachment` as `imageData`.
 
 ## Usage
 
@@ -17,8 +21,6 @@ Configure exports in your page frontmatter:
 ```yaml
 exports:
   - format: ipynb
-    markdown: commonmark
-    images: attachment
     output: exports/my-document.ipynb
 ```
 

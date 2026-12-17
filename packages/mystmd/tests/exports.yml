@@ -25,15 +25,25 @@ cases:
     outputs:
       - path: ipynb-figure-output/_build/exports/page.ipynb
         content: outputs/ipynb-figure-output.ipynb
+      - path: ipynb-figure-output/_build/exports/inline.ipynb
+        content: outputs/ipynb-figure-output-inline.ipynb
       - path: ipynb-figure-output/_build/exports/attached.ipynb
         content: outputs/ipynb-figure-output-attached.ipynb
       - path: ipynb-figure-output/_build/exports/files/22c5e53a8a26ebc44cfd76374e799818.png
-  - title: ipynb export copies local images into ./files/, named by their content, in every image mode
+  - title: ipynb export writes local images inline by default, and copies them into ./files/, named by their content, when they are references
     cwd: ipynb-images
     args: build --ipynb
     outputs:
       - path: ipynb-images/_build/exports/index.ipynb
         content: outputs/ipynb-images-index.ipynb
+      - path: ipynb-images/_build/exports/myst.ipynb
+        content: outputs/ipynb-images-myst.ipynb
+      - path: ipynb-images/_build/exports/myst-inline.ipynb
+        content: outputs/ipynb-images-myst-inline.ipynb
+      - path: ipynb-images/_build/exports/svg.ipynb
+        content: outputs/ipynb-images-svg.ipynb
+      - path: ipynb-images/_build/exports/svg-myst.ipynb
+        content: outputs/ipynb-images-svg-myst.ipynb
       - path: ipynb-images/_build/exports/commonmark.ipynb
         content: outputs/ipynb-images-commonmark.ipynb
       - path: ipynb-images/_build/exports/attachment.ipynb

@@ -29,6 +29,35 @@ import { getSourceFolder } from '../../transforms/links.js';
  */
 const FILES_URL = './files/';
 
+/** The values of the export's `markdown` option, the default first */
+const MARKDOWN = ['commonmark', 'myst'] as const;
+/** The values of the export's `images` option, the default first */
+const IMAGES = ['inline', 'attachment', 'reference'] as const;
+
+/**
+ * The value of one of the export's options, or its default (the first value) when it
+ * is not set. Any other value is reported, and the default used.
+ */
+export function exportOption<T extends string>(
+  session: ISession,
+  sourceFile: string,
+  exportOptions: ExportWithOutput,
+  key: string,
+  values: readonly T[],
+): T {
+  const value = (exportOptions as Record<string, any>)[key];
+  if (value === undefined || value === null) return values[0];
+  if (values.includes(value)) return value;
+  addWarningForFile(
+    session,
+    sourceFile,
+    `Unknown ipynb export option ${key}: ${JSON.stringify(value)} (use ${values.join(', ')}); using ${values[0]}`,
+    'warn',
+    { ruleId: RuleId.validFrontmatterExportList },
+  );
+  return values[0];
+}
+
 export async function runIpynbExport(
   session: ISession,
   sourceFile: string,
@@ -66,14 +95,13 @@ export async function runIpynbExport(
   // A project's header reaches every page; a page's own `header: ''` switches it off.
   const header = frontmatter.settings?.myst_to_ipynb?.header;
   if (header) ipynbOpts.header = header;
-  if ((exportOptions as any).markdown === 'commonmark') {
-    ipynbOpts.markdown = 'commonmark';
-  }
+  // A plain export is CommonMark with its images inline, which core Jupyter and Colab show
+  ipynbOpts.markdown = exportOption(session, article.file, exportOptions, 'markdown', MARKDOWN);
+  ipynbOpts.images = exportOption(session, article.file, exportOptions, 'images', IMAGES);
   // Every local image points at a copy in `files/`, which is made once the notebook
   // is written, if the notebook still refers to it rather than embedding it
   const copies = planLocalImageCopies(session, mdast, article.file, imageWriteFolder);
-  if ((exportOptions as any).images === 'attachment') {
-    ipynbOpts.images = 'attachment';
+  if (ipynbOpts.images !== 'reference') {
     // Collect image data from the AST — read files and base64-encode
     ipynbOpts.imageData = await collectImageData(
       session,
@@ -212,8 +240,8 @@ export function planLocalImageCopies(
 }
 
 /**
- * Make the copies that the written notebook refers to. An image embedded as an
- * attachment needs no copy, and neither does one the notebook leaves out.
+ * Make the copies that the written notebook refers to. An embedded image needs no
+ * copy, and neither does one the notebook leaves out.
  */
 export function copyReferencedImages(
   session: ISession,
@@ -240,7 +268,8 @@ export function copyReferencedImages(
 }
 
 /**
- * Collect base64-encoded image data from the mdast tree (Phase 1 of attachment embedding).
+ * Collect base64-encoded image data from the mdast tree, for `images: inline` and
+ * `images: attachment`.
  *
  * Walks all image nodes via `selectAll('image', mdast)`, and the outputs of figures,
  * whose image `markdown: commonmark` writes as an image of its file. It resolves their
@@ -248,8 +277,8 @@ export function copyReferencedImages(
  * and relative paths), reads the files, and base64-encodes them into a map.
  *
  * The returned `Record<url, ImageData>` is passed to `writeIpynb` as
- * `options.imageData`. Phase 2 (in `embedImagesAsAttachments`) then rewrites
- * the serialized markdown to use `attachment:` references.
+ * `options.imageData`, where `embedImages` rewrites each Markdown cell's image nodes
+ * to use the data.
  *
  * Remote URLs (http/https) and data URIs are skipped — only local files are embedded.
  *
@@ -285,8 +314,8 @@ export async function collectImageData(
     if (seen.has(url)) return; // already processed
     seen.add(url);
 
-    // An image pointed at its copy is read from the page's file, and its
-    // attachment keeps the file's own name
+    // An image pointed at its copy is read from the page's file, and an attachment
+    // made from it keeps the file's own name
     const copy = copies?.get(url);
     if (copy) {
       try {
@@ -295,7 +324,7 @@ export async function collectImageData(
         imageData[url] = { mime: mimeType, data: buffer.toString('base64'), name: copy.name };
       } catch (err) {
         session.log.warn(
-          `Could not read image for attachment embedding: ${copy.source} (${(err as NodeJS.ErrnoException).code})`,
+          `Could not read image for embedding: ${copy.source} (${(err as NodeJS.ErrnoException).code})`,
         );
       }
       return;
@@ -325,14 +354,12 @@ export async function collectImageData(
         // stays best-effort either way — the image is left as a path.
         if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
           session.log.warn(
-            `Could not read image for attachment embedding: ${filePath} (${(err as NodeJS.ErrnoException).code})`,
+            `Could not read image for embedding: ${filePath} (${(err as NodeJS.ErrnoException).code})`,
           );
         }
       }
     }
-    session.log.debug(
-      `Image not found for attachment embedding: ${url} (tried: ${candidates.join(', ')})`,
-    );
+    session.log.debug(`Image not found for embedding: ${url} (tried: ${candidates.join(', ')})`);
   });
   await Promise.all(tasks);
 
