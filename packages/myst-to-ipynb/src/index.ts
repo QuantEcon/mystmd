@@ -8,7 +8,7 @@ import { writeMd } from 'myst-to-md';
 import { select } from 'unist-util-select';
 import { transformToCommonMark } from './commonmark.js';
 import type { CommonMarkOptions } from './commonmark.js';
-import { embedImagesAsAttachments } from './attachments.js';
+import { embedImages } from './images.js';
 export type { ImageData } from './types.js';
 import type { ImageData } from './types.js';
 
@@ -26,34 +26,43 @@ function stripBlockMarkers(md: string): string {
   return md.replace(/^\+\+\+[^\n]*(\n|$)/gm, '');
 }
 
+/**
+ * A copy of a tree in which every node is a new object. Unlike a JSON copy, it keeps
+ * keys whose value is `undefined`, which the Markdown writer looks at: an image with a
+ * `width` key, whatever its value, is written as an `{image}` directive.
+ */
+function copyNodes(node: GenericNode): GenericNode {
+  return node.children ? { ...node, children: node.children.map(copyNodes) } : { ...node };
+}
+
 export interface IpynbOptions {
-  /** Markdown format: 'myst' preserves MyST syntax, 'commonmark' converts to plain CommonMark */
+  /**
+   * Markdown format: 'myst' preserves MyST syntax (the default here), 'commonmark'
+   * converts to plain CommonMark. myst-cli's ipynb export defaults to 'commonmark'.
+   */
   markdown?: 'myst' | 'commonmark';
   /** Options for CommonMark conversion */
   commonmark?: CommonMarkOptions;
   /**
-   * How to handle images: 'reference' keeps URL references (default),
-   * 'attachment' embeds as base64 cell attachments for self-contained notebooks.
+   * How to write local images: 'reference' keeps their urls (the default here),
+   * 'inline' writes their data as `data:` urls in the cells, and 'attachment' as cell
+   * attachments. myst-cli's ipynb export defaults to 'inline'.
    *
-   * When 'attachment', image data is read from disk by `collectImageData()`
-   * in myst-cli (Phase 1), then post-serialization regex rewriting in
-   * `embedImagesAsAttachments()` converts `![alt](url)` → `![alt](attachment:name)`
-   * and adds the `attachments` field to each cell (Phase 2).
+   * The data comes from `imageData`. Each Markdown cell's image nodes are rewritten by
+   * `embedImages()` before the cell is written as Markdown.
    */
-  images?: 'reference' | 'attachment';
+  images?: 'reference' | 'inline' | 'attachment';
   /**
-   * Map of image URL → { mime, data } for attachment embedding.
-   * Only used when `images` is 'attachment'. Populated by `collectImageData()`
-   * in myst-cli which walks AST image nodes and the outputs of figures, and reads
-   * files from disk.
-   * Keys must match the image URLs as they appear in the serialized markdown
-   * (e.g. '/_static/img/foo.png').
+   * Map of image url → { mime, data }, for `images: 'inline'` and `'attachment'`.
+   * Populated by `collectImageData()` in myst-cli, which walks the image nodes and the
+   * outputs of figures and reads their files. Keys are the urls of the image nodes as
+   * `writeIpynb` gets them (e.g. './files/plot-<hash>.png').
    */
   imageData?: Record<string, ImageData>;
   /**
    * Markdown written verbatim as the notebook's first cell, such as a logo
    * header (`settings.myst_to_ipynb.header`). It is neither parsed as MyST nor
-   * converted to CommonMark, and its images are never made attachments. An
+   * converted to CommonMark, and its images are never embedded. An
    * empty or blank string adds no cell.
    */
   header?: string;
@@ -251,29 +260,24 @@ export function writeIpynb(
           options?.commonmark,
         );
       }
-      const md = writeMd(file, blockTree).result as string;
-      const cleanMd = stripBlockMarkers(md);
-      // Embed images as cell attachments if requested
-      if (options?.images === 'attachment' && options?.imageData) {
-        const { md: attachedMd, attachments } = embedImagesAsAttachments(
-          cleanMd,
-          options.imageData,
-        );
-        const cell: Record<string, any> = {
-          cell_type: 'markdown' as const,
-          metadata: {},
-          source: sourceToStringList(attachedMd),
-        };
-        if (attachments) {
-          cell.attachments = attachments;
-        }
-        return cell;
+      // Embed the cell's local images, on the tree, before it is written as Markdown
+      let attachments: Record<string, Record<string, string>> | undefined;
+      if ((options?.images === 'inline' || options?.images === 'attachment') && options.imageData) {
+        // `transformToCommonMark` already made a copy; don't change the caller's tree
+        if (markdownFormat !== 'commonmark') blockTree = copyNodes(blockTree);
+        attachments = embedImages(blockTree, options.images, options.imageData);
       }
-      return {
+      // An inline image's `data:` url would pad every cell of its table column to its length
+      const mdOpts = options?.images === 'inline' ? { tablePipeAlign: false } : undefined;
+      const md = writeMd(file, blockTree, undefined, mdOpts).result as string;
+      const cleanMd = stripBlockMarkers(md);
+      const cell: Record<string, any> = {
         cell_type: 'markdown' as const,
         metadata: {},
         source: sourceToStringList(cleanMd),
       };
+      if (attachments) cell.attachments = attachments;
+      return cell;
     })
     .filter((cell) => {
       // Remove empty markdown cells (e.g., from dropped mystTarget/comment nodes)
@@ -332,4 +336,5 @@ const plugin: Plugin<[PageFrontmatter?, IpynbOptions?], Root, VFile> = function 
 export default plugin;
 export type { CommonMarkOptions } from './commonmark.js';
 export { outputImageUrl } from './commonmark.js';
-export { embedImagesAsAttachments } from './attachments.js';
+export { embedImages } from './images.js';
+export type { CellAttachments } from './images.js';

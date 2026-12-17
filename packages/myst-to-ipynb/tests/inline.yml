@@ -1,0 +1,219 @@
+title: Inline Images
+cases:
+  - title: commonmark writes a PNG as a data url and an SVG as an HTML img
+    options:
+      markdown: commonmark
+      images: inline
+      imageData:
+        ./files/plot-ab.png:
+          mime: image/png
+          data: EEEE
+        ./files/diagram-cd.svg:
+          mime: image/svg+xml
+          data: PHN2Zz4=
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: image
+              url: ./files/plot-ab.png
+              alt: My plot
+              class: width-80
+            - type: image
+              url: ./files/diagram-cd.svg
+              alt: A diagram
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![My plot](data:image/png;base64,EEEE)\n"
+            - "\n"
+            - '<img src="data:image/svg+xml;base64,PHN2Zz4=" alt="A diagram">'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: commonmark inlines the image of a figure's output
+    options:
+      markdown: commonmark
+      images: inline
+      imageData:
+        ./files/22c5e.png:
+          mime: image/png
+          data: FFFF
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              children:
+                - type: output
+                  jupyter_data:
+                    output_type: display_data
+                    data:
+                      image/png:
+                        content_type: image/png
+                        path: ./files/22c5e.png
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: The output
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![The output](data:image/png;base64,FFFF)\n"
+            - "\n"
+            - "*The output*"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: myst writes inline images in image and figure directives
+    options:
+      images: inline
+      imageData:
+        ./files/a.svg:
+          mime: image/svg+xml
+          data: PHN2Zz4=
+        ./files/b.png:
+          mime: image/png
+          data: GGGG
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: image
+              url: ./files/a.svg
+              alt: A
+              class: x
+            - type: container
+              kind: figure
+              label: fig-b
+              children:
+                - type: image
+                  url: ./files/b.png
+                  urlSource: ./files/b.png
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: B
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "```{image} data:image/svg+xml;base64,PHN2Zz4=\n"
+            - ":class: x\n"
+            - ":alt: A\n"
+            - "```\n"
+            - "\n"
+            - ":::{figure} data:image/png;base64,GGGG\n"
+            - ":name: fig-b\n"
+            - "\n"
+            - "B\n"
+            - ":::"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: myst attachment mode leaves an image written as a directive with its url
+    options:
+      images: attachment
+      imageData:
+        ./files/b.png:
+          mime: image/png
+          data: GGGG
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: image
+              url: ./files/b.png
+              width: 50%
+            - type: image
+              url: ./files/b.png
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          attachments:
+            b.png:
+              image/png: GGGG
+          source:
+            - "```{image} ./files/b.png\n"
+            - ":width: 50%\n"
+            - "```\n"
+            - "\n"
+            - "![](attachment:b.png)"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: inline mode doesn't pad a table's column to an image's data url
+    options:
+      markdown: commonmark
+      images: inline
+      imageData:
+        ./files/plot.png:
+          mime: image/png
+          data: EEEEEEEEEEEEEEEEEEEEEEEE
+    mdast:
+      type: root
+      children:
+        - type: table
+          children:
+            - type: tableRow
+              children:
+                - type: tableCell
+                  header: true
+                  children:
+                    - type: text
+                      value: Name
+                - type: tableCell
+                  header: true
+                  children:
+                    - type: text
+                      value: Plot
+            - type: tableRow
+              children:
+                - type: tableCell
+                  children:
+                    - type: text
+                      value: a
+                - type: tableCell
+                  children:
+                    - type: image
+                      url: ./files/plot.png
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "| Name | Plot |\n"
+            - "| - | - |\n"
+            - "| a | ![](data:image/png;base64,EEEEEEEEEEEEEEEEEEEEEEEE) |"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2

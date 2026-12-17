@@ -1652,3 +1652,57 @@ cases:
           name: python
       nbformat: 4
       nbformat_minor: 2
+
+  - title: footnotes keep their labels
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: paragraph
+              children:
+                - type: text
+                  value: One claim
+                - type: footnoteReference
+                  identifier: a
+                  label: a
+                - type: text
+                  value: " and another"
+                - type: footnoteReference
+                  identifier: b
+                  label: b
+                - type: text
+                  value: .
+            - type: footnoteDefinition
+              identifier: a
+              label: a
+              children:
+                - type: paragraph
+                  children:
+                    - type: text
+                      value: First.
+            - type: footnoteDefinition
+              identifier: b
+              label: b
+              children:
+                - type: paragraph
+                  children:
+                    - type: text
+                      value: Second.
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "One claim[^a] and another[^b].\n"
+            - "\n"
+            - "[^a]: First.\n"
+            - "\n"
+            - "[^b]: Second."
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2

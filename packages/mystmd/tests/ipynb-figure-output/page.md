@@ -1,7 +1,9 @@
 ---
 exports:
   - format: ipynb
-    markdown: commonmark
+    images: reference
+  - format: ipynb
+    output: _build/exports/inline.ipynb
   - format: ipynb
     markdown: commonmark
     images: attachment

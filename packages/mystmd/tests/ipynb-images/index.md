@@ -4,9 +4,18 @@ exports:
   - format: ipynb
     output: _build/exports/index.ipynb
   - format: ipynb
+    markdown: myst
+    images: reference
+    output: _build/exports/myst.ipynb
+  - format: ipynb
+    markdown: myst
+    output: _build/exports/myst-inline.ipynb
+  - format: ipynb
     markdown: commonmark
+    images: reference
     output: _build/exports/commonmark.ipynb
   - format: ipynb
+    markdown: myst
     images: attachment
     output: _build/exports/attachment.ipynb
   - format: ipynb
