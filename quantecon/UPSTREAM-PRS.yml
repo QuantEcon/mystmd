@@ -54,7 +54,11 @@ upstream_candidates:
     type: feature
     description: |
       Adds ipynb export with CommonMark output and inline image
-      attachment embedding. Independent of book-mode work.
+      attachment embedding. Its code is independent of book-mode work,
+      but it ships after (or with) per-row-equation-numbering, whose
+      cherry-pick needs a small rework against upstream's enumerate.ts,
+      or bundling after book-mode-with-section-scope (see that
+      candidate's notes).
     status: pending
     commits:
       - sha: a045d57d
@@ -78,7 +82,7 @@ upstream_candidates:
       - sha: 939707d4
         local_pr: 232
         title: "ipynb export: `./files/` copies named by content, and copies for images attachment mode can't embed"
-      - sha: 699e8205
+      - sha: "699e8205"
         local_pr: 227
         title: "ipynb commonmark: write citations as text and equation numbers as \\tag"
       - sha: 6cceb66f
@@ -134,8 +138,9 @@ upstream_candidates:
       with images: reference (fork issue QuantEcon/mystmd#178). It added an
       optional `filter` to upstream's `transformImagesToDisk`
       (packages/myst-cli/src/transforms/images.ts), which 939707d4 removes
-      again: cherry-pick the two together, and images.ts ends up as
-      upstream's.
+      again: cherry-pick the two together, and images.ts is upstream's
+      again as of 939707d4. 77b37c18 (#244) then changes it (see its
+      note).
 
       939707d4 (#232) follows a review of #225 and #226. The export finds
       and copies each local image itself, names the copy by a hash of its
@@ -171,8 +176,14 @@ upstream_candidates:
       packages/myst-cli/src/transforms/images.ts (so images.ts is not
       upstream's after this candidate), WEB_IMAGE_EXTENSIONS moved from
       process/site.ts to utils/resolveExtension.ts, two rule ids in
-      myst-common, and in myst-frontmatter the images_url setting and a
-      key-by-key merge of myst_to_ipynb in fillProjectFrontmatter.
+      myst-common, and in myst-frontmatter 7 lines in
+      fillPageFrontmatter.ts (an import, and a call in
+      fillProjectFrontmatter that merges myst_to_ipynb key by key). The
+      images_url field of MystToIpynbSettings (settings/types.ts, a type
+      4e83f91f added), its validator and the merge itself
+      (fillMystToIpynbSettings, in validatorsMystToIpynb.ts) are
+      fork-only like the rest of the myst_to_ipynb settings, and ship
+      with this candidate.
 
   - id: book-mode-with-section-scope
     title: Book-style numbering (with LaTeX-style section scope and counter sharing)
@@ -202,7 +213,7 @@ upstream_candidates:
       - sha: a63d53f1
         local_pr: 40
         title: "feat(book): shared counters across proof:* kinds (#34)"
-      - sha: 73854511
+      - sha: "73854511"
         local_pr: 56
         title: "Code numbering: honour scope in book mode and template in captions"
       - sha: 5e9d6496
@@ -814,9 +825,9 @@ upstream_candidates:
       branch: null
       merged_sha: null
     notes: |
-      Made as the first part of fork issue QuantEcon/mystmd#237 (an
-      enhancement, completed by #244); no fork issue was filed for the
-      defect itself. Self-contained: packages/myst-cli-utils
+      Settles the defect described in fork issue QuantEcon/mystmd#237,
+      as that issue's first part (#244 did the rest; the issue closed
+      on 2026-12-18). Self-contained: packages/myst-cli-utils
       (filesystem.ts, its spec, index.ts), a changeset and
       docs/website-downloads.md. Cost: each copied file is now read in
       full once per build. Every site's copies are renamed once when it

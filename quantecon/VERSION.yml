@@ -103,7 +103,7 @@ merged_features:
     name: cli-show-qe-version
     description: Show qe-vN identifier in `myst --version` output (fork-only tooling, not for upstream)
     local_pr: 42
-    merge_sha: 95494e41
+    merge_sha: "95494e41"
     tag: qe-v7
 
   - id: 8
@@ -124,7 +124,7 @@ merged_features:
     name: code-numbering
     description: numbering.code honours scope/book prefix (Listing 1.1) and captions follow the configured template (Listing, not Program)
     local_pr: 56
-    merge_sha: 73854511
+    merge_sha: "73854511"
     tag: qe-v8
 
   - id: 11
@@ -250,7 +250,7 @@ merged_features:
     name: ipynb-commonmark-citations-equations
     description: 'With markdown: commonmark, the ipynb export writes citations as their rendered text (Ljungqvist & Sargent (2012), or in parentheses for {cite:p}) and a numbered equation''s number as \tag inside its $$ block, not as a (label) after the closing $$, an align or gather as align* or gather* with a \tag on each numbered row, and {eq} references as the number''s text, (1) or (1a)'
     local_pr: 227
-    merge_sha: 699e8205
+    merge_sha: "699e8205"
     tag: qe-v18
 
   - id: 29
