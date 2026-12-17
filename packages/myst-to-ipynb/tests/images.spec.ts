@@ -172,24 +172,6 @@ describe('embedImages: attachment', () => {
     expect(embedImages(tree, 'attachment', { 'cap.png': PNG })).toBeUndefined();
   });
 
-  test("gives a figure's placeholder the data: url, as the directive's option", () => {
-    const tree = figure({ type: 'image', url: 'fig.png' });
-    tree.children?.[0].children?.splice(1, 0, { type: 'image', url: 'ph.png', placeholder: true });
-    embedImages(tree, 'inline', { 'fig.png': PNG, 'ph.png': PNG });
-    expect(md(tree)).toBe(
-      ':::{figure} data:image/png;base64,AAAA\n:name: fig-a\n:placeholder: data:image/png;base64,AAAA\n\nCap\n:::',
-    );
-  });
-
-  test("finds a figure's own image after its placeholder", () => {
-    const tree = figure({ type: 'image', url: 'fig.png' });
-    tree.children?.[0].children?.unshift({ type: 'image', url: 'ph.png', placeholder: true });
-    embedImages(tree, 'inline', { 'fig.png': PNG, 'ph.png': { mime: 'image/png', data: 'BBBB' } });
-    expect(md(tree)).toBe(
-      ':::{figure} data:image/png;base64,AAAA\n:name: fig-a\n:placeholder: data:image/png;base64,BBBB\n\nCap\n:::',
-    );
-  });
-
   test("attaches an image in a figure's legend", () => {
     const tree = figure({ type: 'image', url: 'fig.png' });
     tree.children?.[0].children?.push({
@@ -377,6 +359,24 @@ describe('embedImages: inline', () => {
       'plot.png': PNG,
     });
     expect(md(tree)).toBe('![](doc.pdf)![](clip.mp4)![](data:image/png;base64,AAAA)');
+  });
+
+  test("gives a figure's placeholder the data: url, as the directive's option", () => {
+    const tree = figure({ type: 'image', url: 'fig.png' });
+    tree.children?.[0].children?.splice(1, 0, { type: 'image', url: 'ph.png', placeholder: true });
+    embedImages(tree, 'inline', { 'fig.png': PNG, 'ph.png': PNG });
+    expect(md(tree)).toBe(
+      ':::{figure} data:image/png;base64,AAAA\n:name: fig-a\n:placeholder: data:image/png;base64,AAAA\n\nCap\n:::',
+    );
+  });
+
+  test("finds a figure's own image after its placeholder", () => {
+    const tree = figure({ type: 'image', url: 'fig.png' });
+    tree.children?.[0].children?.unshift({ type: 'image', url: 'ph.png', placeholder: true });
+    embedImages(tree, 'inline', { 'fig.png': PNG, 'ph.png': { mime: 'image/png', data: 'BBBB' } });
+    expect(md(tree)).toBe(
+      ':::{figure} data:image/png;base64,AAAA\n:name: fig-a\n:placeholder: data:image/png;base64,BBBB\n\nCap\n:::',
+    );
   });
 
   test('leaves images without data as they are', () => {
