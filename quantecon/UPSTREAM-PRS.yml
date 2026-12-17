@@ -55,8 +55,9 @@ upstream_candidates:
     description: |
       Adds ipynb export with CommonMark output and inline image
       attachment embedding. Its code is independent of book-mode work,
-      but it ships after per-row-equation-numbering, whose cherry-pick
-      needs a small rework against upstream's enumerate.ts (see that
+      but it ships after (or with) per-row-equation-numbering, whose
+      cherry-pick needs a small rework against upstream's enumerate.ts,
+      or bundling after book-mode-with-section-scope (see that
       candidate's notes).
     status: pending
     commits:
@@ -175,12 +176,14 @@ upstream_candidates:
       packages/myst-cli/src/transforms/images.ts (so images.ts is not
       upstream's after this candidate), WEB_IMAGE_EXTENSIONS moved from
       process/site.ts to utils/resolveExtension.ts, two rule ids in
-      myst-common, and in myst-frontmatter a 7-line call in
-      fillPageFrontmatter.ts that merges myst_to_ipynb key by key, and
-      the images_url type in settings/types.ts. The images_url
-      validator and the merge itself (fillMystToIpynbSettings) are in
-      validatorsMystToIpynb.ts, fork-only like the rest of the
-      myst_to_ipynb settings, and ship with this candidate.
+      myst-common, and in myst-frontmatter 7 lines in
+      fillPageFrontmatter.ts (an import, and a call in
+      fillProjectFrontmatter that merges myst_to_ipynb key by key). The
+      images_url field of MystToIpynbSettings (settings/types.ts, a type
+      4e83f91f added), its validator and the merge itself
+      (fillMystToIpynbSettings, in validatorsMystToIpynb.ts) are
+      fork-only like the rest of the myst_to_ipynb settings, and ship
+      with this candidate.
 
   - id: book-mode-with-section-scope
     title: Book-style numbering (with LaTeX-style section scope and counter sharing)
