@@ -81,11 +81,19 @@ function escapeHtml(text: string): string {
 }
 
 /**
- * Nodes whose children the Markdown writer doesn't write: static directives, written
- * from their own fields (an `{iframe}`'s placeholder image, an `{embed}`'s or
- * `{include}`'s content).
+ * Nodes whose children the Markdown writer doesn't write: static directives and roles,
+ * written from their own fields (an `{iframe}`'s placeholder image, an `{embed}`'s or
+ * `{include}`'s content, a role's value).
  */
-const UNWRITTEN_CHILDREN = ['iframe', 'embed', 'include', 'mystDirective', 'math', 'mermaid'];
+const UNWRITTEN_CHILDREN = [
+  'iframe',
+  'embed',
+  'include',
+  'mystDirective',
+  'mystRole',
+  'math',
+  'mermaid',
+];
 
 function hasDirectiveKeys(image: GenericNode): boolean {
   return Object.keys(image).some((key) => IMAGE_DIRECTIVE_KEYS.includes(key));

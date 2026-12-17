@@ -172,10 +172,41 @@ describe('embedImages: attachment', () => {
     expect(embedImages(tree, 'attachment', { 'cap.png': PNG })).toBeUndefined();
   });
 
-  test('attaches no image that the Markdown writer leaves out', () => {
+  test("gives a figure's placeholder the data: url, as the directive's option", () => {
+    const tree = figure({ type: 'image', url: 'fig.png' });
+    tree.children?.[0].children?.splice(1, 0, { type: 'image', url: 'ph.png', placeholder: true });
+    embedImages(tree, 'inline', { 'fig.png': PNG, 'ph.png': PNG });
+    expect(md(tree)).toBe(
+      ':::{figure} data:image/png;base64,AAAA\n:name: fig-a\n:placeholder: data:image/png;base64,AAAA\n\nCap\n:::',
+    );
+  });
+
+  test('attaches no image in a block that is removed or hidden', () => {
+    const para = (url: string) => ({ type: 'paragraph', children: [image(url)] });
     const tree: GenericNode = {
       type: 'root',
       children: [
+        para('a.png'),
+        { type: 'block', visibility: 'remove', children: [para('b.png')] },
+        { type: 'block', visibility: 'hide', children: [para('c.png')] },
+      ],
+    };
+    const data = { 'a.png': PNG, 'b.png': PNG, 'c.png': PNG };
+    expect(Object.keys(embedImages(tree, 'attachment', data) ?? {})).toEqual(['a.png']);
+  });
+
+  test('attaches no image that the Markdown writer leaves out', () => {
+    const para = (url: string) => ({ type: 'paragraph', children: [image(url)] });
+    const tree: GenericNode = {
+      type: 'root',
+      children: [
+        { type: 'mystDirective', name: 'x', children: [para('c.png')] },
+        {
+          type: 'paragraph',
+          children: [{ type: 'mystRole', name: 'x', value: 'v', children: [image('d.png')] }],
+        },
+        { type: 'math', value: 'x', children: [image('e.png')] },
+        { type: 'mermaid', value: 'x', children: [image('f.png')] },
         {
           type: 'iframe',
           src: 'https://example.org',
@@ -202,13 +233,20 @@ describe('embedImages: attachment', () => {
       ],
     };
     const data = Object.fromEntries(
-      ['placeholder.png', 'a.png', 'b.png', 'sub1.png', 'sub2.png'].map((url) => [url, PNG]),
+      ['c', 'd', 'e', 'f', 'placeholder', 'a', 'b', 'sub1', 'sub2'].map((name) => [
+        `${name}.png`,
+        PNG,
+      ]),
     );
     expect(embedImages(tree, 'attachment', data)).toBeUndefined();
     // Only the first subfigure's image is written, as the figure's argument
     embedImages(tree, 'inline', data);
     const urls = (selectAll('image', tree) as GenericNode[]).map((node) => node.url);
     expect(urls).toEqual([
+      'c.png',
+      'd.png',
+      'e.png',
+      'f.png',
       'placeholder.png',
       'a.png',
       'b.png',
