@@ -100,7 +100,7 @@ The export's `images` option says how a notebook holds its local images:
   * Shown by
 - * `inline` (default)
   * Each image as a `data:` URL in its cell, such as `![alt](data:image/png;base64,…)`
-  * Jupyter Notebook, JupyterLab, nbconvert, Google Colab and jupyterlab-myst
+  * Jupyter Notebook, JupyterLab, Google Colab and jupyterlab-myst
 - * `attachment`
   * Each image as a cell attachment, such as `![alt](attachment:plot.png)`
   * Jupyter Notebook, JupyterLab and nbconvert, but not Google Colab
@@ -109,7 +109,7 @@ The export's `images` option says how a notebook holds its local images:
   * Wherever the `files/` folder goes with the notebook
 ```
 
-The images a notebook holds include those of a cell's output in a figure. Remote images (http/https URLs) and `data:` URLs are left as they are, and a local image that cannot be found is reported as an error.
+With `markdown: commonmark`, these include the images of a cell's output in a figure. Remote images (http/https URLs) and `data:` URLs are left as they are, and a local image that cannot be found is reported as an error.
 
 ### Inline images
 

@@ -96,8 +96,8 @@ export async function runIpynbExport(
   const header = frontmatter.settings?.myst_to_ipynb?.header;
   if (header) ipynbOpts.header = header;
   // A plain export is CommonMark with its images inline, which core Jupyter and Colab show
-  ipynbOpts.markdown = exportOption(session, article.file, exportOptions, 'markdown', MARKDOWN);
-  ipynbOpts.images = exportOption(session, article.file, exportOptions, 'images', IMAGES);
+  ipynbOpts.markdown = exportOption(session, sourceFile, exportOptions, 'markdown', MARKDOWN);
+  ipynbOpts.images = exportOption(session, sourceFile, exportOptions, 'images', IMAGES);
   // Every local image points at a copy in `files/`, which is made once the notebook
   // is written, if the notebook still refers to it rather than embedding it
   const copies = planLocalImageCopies(session, mdast, article.file, imageWriteFolder);

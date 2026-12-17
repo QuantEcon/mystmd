@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { GenericNode } from 'myst-common';
 import { writeMd } from 'myst-to-md';
 import { VFile } from 'vfile';
+import { selectAll } from 'unist-util-select';
 import { embedImages } from '../src/images';
 import { writeIpynb } from '../src';
 
@@ -15,6 +16,25 @@ function cell(...children: GenericNode[]): GenericNode {
 
 function image(url: string, extra: Record<string, any> = {}): GenericNode {
   return { type: 'image', url, ...extra };
+}
+
+/** A figure holding the given image, with a caption of `Cap` and any inline nodes */
+function figure(main: GenericNode, ...caption: GenericNode[]): GenericNode {
+  const text = { type: 'text', value: caption.length ? 'Cap ' : 'Cap' };
+  return {
+    type: 'root',
+    children: [
+      {
+        type: 'container',
+        kind: 'figure',
+        label: 'fig-a',
+        children: [
+          main,
+          { type: 'caption', children: [{ type: 'paragraph', children: [text, ...caption] }] },
+        ],
+      },
+    ],
+  };
 }
 
 function md(tree: GenericNode): string {
@@ -123,6 +143,80 @@ describe('embedImages: attachment', () => {
     expect(tree.children[0].children[0].url).toBe('plot.png');
   });
 
+  test("attaches an image in a figure's caption, but not the figure's own image", () => {
+    const tree = figure({ type: 'image', url: 'fig.png' }, image('cap.png'));
+    const attachments = embedImages(tree, 'attachment', { 'fig.png': PNG, 'cap.png': PNG });
+    expect(md(tree)).toBe(':::{figure} fig.png\n:name: fig-a\n\nCap ![](attachment:cap.png)\n:::');
+    expect(Object.keys(attachments ?? {})).toEqual(['cap.png']);
+  });
+
+  test("leaves a figure's image without directive keys with its url", () => {
+    const tree = figure({ type: 'image', url: 'fig.png' });
+    expect(embedImages(tree, 'attachment', { 'fig.png': PNG })).toBeUndefined();
+  });
+
+  test("doesn't attach a figure's argument that is also in its caption", () => {
+    // A figure with no image of its own is written with its caption's first image
+    const tree: GenericNode = {
+      type: 'root',
+      children: [
+        {
+          type: 'container',
+          kind: 'figure',
+          children: [
+            { type: 'caption', children: [{ type: 'paragraph', children: [image('cap.png')] }] },
+          ],
+        },
+      ],
+    };
+    expect(embedImages(tree, 'attachment', { 'cap.png': PNG })).toBeUndefined();
+  });
+
+  test('attaches no image that the Markdown writer leaves out', () => {
+    const tree: GenericNode = {
+      type: 'root',
+      children: [
+        {
+          type: 'iframe',
+          src: 'https://example.org',
+          children: [{ type: 'image', url: 'placeholder.png', placeholder: true }],
+        },
+        {
+          type: 'embed',
+          label: 'para',
+          children: [{ type: 'paragraph', children: [image('a.png')] }],
+        },
+        {
+          type: 'include',
+          file: 'x.md',
+          children: [{ type: 'paragraph', children: [image('b.png')] }],
+        },
+        {
+          type: 'container',
+          kind: 'figure',
+          children: [
+            { type: 'container', kind: 'figure', children: [{ type: 'image', url: 'sub1.png' }] },
+            { type: 'container', kind: 'figure', children: [{ type: 'image', url: 'sub2.png' }] },
+          ],
+        },
+      ],
+    };
+    const data = Object.fromEntries(
+      ['placeholder.png', 'a.png', 'b.png', 'sub1.png', 'sub2.png'].map((url) => [url, PNG]),
+    );
+    expect(embedImages(tree, 'attachment', data)).toBeUndefined();
+    // Only the first subfigure's image is written, as the figure's argument
+    embedImages(tree, 'inline', data);
+    const urls = (selectAll('image', tree) as GenericNode[]).map((node) => node.url);
+    expect(urls).toEqual([
+      'placeholder.png',
+      'a.png',
+      'b.png',
+      'data:image/png;base64,AAAA',
+      'sub2.png',
+    ]);
+  });
+
   test('leaves images without data, and returns no attachments', () => {
     const tree = cell(image('https://example.org/a.png'), image('other.png'));
     expect(embedImages(tree, 'attachment', { 'plot.png': PNG })).toBeUndefined();
@@ -146,10 +240,47 @@ describe('embedImages: inline', () => {
     );
   });
 
-  test('writes an SVG without alt text or title as a bare img', () => {
+  test('writes an SVG without alt text with an empty alt, as Markdown images have', () => {
     const tree = cell(image('fig.svg'));
     embedImages(tree, 'inline', { 'fig.svg': SVG });
-    expect(md(tree)).toBe('<img src="data:image/svg+xml;base64,PHN2Zz4=">');
+    expect(md(tree)).toBe('<img src="data:image/svg+xml;base64,PHN2Zz4=" alt="">');
+  });
+
+  test("escapes `|` in an SVG's alt text, which would end a table cell", () => {
+    const tree = cell(image('fig.svg', { alt: 'x | y' }));
+    embedImages(tree, 'inline', { 'fig.svg': SVG });
+    expect(md(tree)).toBe('<img src="data:image/svg+xml;base64,PHN2Zz4=" alt="x &#124; y">');
+  });
+
+  test('puts the text after an SVG on its line, so the line opens no HTML block', () => {
+    const tree = cell(
+      image('fig.svg', { alt: 'D' }),
+      {
+        type: 'text',
+        value: '\nThe diagram shows ',
+      },
+      { type: 'strong', children: [{ type: 'text', value: 'this' }] },
+    );
+    embedImages(tree, 'inline', { 'fig.svg': SVG });
+    expect(md(tree)).toBe(
+      '<img src="data:image/svg+xml;base64,PHN2Zz4=" alt="D"> The diagram shows **this**',
+    );
+  });
+
+  test("gives a figure's image without directive keys the data: url, SVG included", () => {
+    const tree = figure({ type: 'image', url: 'fig.svg' });
+    embedImages(tree, 'inline', { 'fig.svg': SVG });
+    expect(md(tree)).toBe(
+      ':::{figure} data:image/svg+xml;base64,PHN2Zz4=\n:name: fig-a\n\nCap\n:::',
+    );
+  });
+
+  test("writes an SVG in a figure's caption as an HTML img, not as the figure's argument", () => {
+    const tree = figure({ type: 'image', url: 'fig.png' }, image('cap.svg'));
+    embedImages(tree, 'inline', { 'fig.png': PNG, 'cap.svg': SVG });
+    expect(md(tree)).toBe(
+      ':::{figure} data:image/png;base64,AAAA\n:name: fig-a\n\nCap <img src="data:image/svg+xml;base64,PHN2Zz4=" alt="">\n:::',
+    );
   });
 
   test('gives an image written as an {image} directive the data: url, SVG included', () => {

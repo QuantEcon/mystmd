@@ -10,7 +10,7 @@
  */
 
 import type { GenericNode } from 'myst-common';
-import { selectAll } from 'unist-util-select';
+import { select, selectAll } from 'unist-util-select';
 import type { ImageData } from './types.js';
 
 /** A Markdown cell's attachments: name → { MIME type → base64 data } */
@@ -70,17 +70,70 @@ function attachmentName(url: string, data: ImageData, usedNames: Set<string>): s
   return name;
 }
 
+/** Escape text for an HTML attribute value; `|` too, which would end a table cell */
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/\|/g, '&#124;');
+}
+
+/**
+ * Nodes whose children the Markdown writer doesn't write: static directives, written
+ * from their own fields (an `{iframe}`'s placeholder image, an `{embed}`'s or
+ * `{include}`'s content).
+ */
+const UNWRITTEN_CHILDREN = ['iframe', 'embed', 'include', 'mystDirective', 'math', 'mermaid'];
+
+function hasDirectiveKeys(image: GenericNode): boolean {
+  return Object.keys(image).some((key) => IMAGE_DIRECTIVE_KEYS.includes(key));
+}
+
+/**
+ * Visit each image of a tree that the Markdown writer writes, with its parent and
+ * whether it is written as a directive (or a directive's option) rather than as
+ * `![alt](url)`. This follows myst-to-md: a figure is written with its first image
+ * that isn't a placeholder as the `{figure}` directive's argument, its placeholder as
+ * an option, and its caption's and legend's content as Markdown; its other images are
+ * not written.
+ */
+function visitWrittenImages(
+  node: GenericNode,
+  parent: GenericNode | undefined,
+  visit: (image: GenericNode, parent: GenericNode | undefined, asDirective: boolean) => void,
+) {
+  if (node.type === 'image') {
+    visit(node, parent, hasDirectiveKeys(node));
+    return;
+  }
+  if (UNWRITTEN_CHILDREN.includes(node.type)) return;
+  if (node.type === 'block' && (node.visibility === 'remove' || node.visibility === 'hide')) {
+    return;
+  }
+  if (node.type === 'container' && node.kind === 'figure') {
+    const images = selectAll('image', node) as GenericNode[];
+    const main = images.find((image) => !image.placeholder);
+    const placeholder = images.find((image) => image.placeholder);
+    const directiveImages = [main, placeholder].filter(Boolean) as GenericNode[];
+    for (const image of directiveImages) visit(image, undefined, true);
+    const written = [select('caption', node), select('legend', node)] as GenericNode[];
+    written.forEach((child) => {
+      if (!child) return;
+      visitWrittenImages(child, node, (image, imageParent, asDirective) => {
+        if (!directiveImages.includes(image)) visit(image, imageParent, asDirective);
+      });
+    });
+    return;
+  }
+  for (const child of (node.children ?? []) as GenericNode[])
+    visitWrittenImages(child, node, visit);
 }
 
 /**
  * Embed the local images of one Markdown cell's tree, in place, and return the cell's
- * attachments, if any.
+ * attachments, if any. Only images that the Markdown writer writes are embedded.
  *
  * - `inline`: an image written as `![alt](url)` gets a `data:` url, or, for a type
  *   jupyterlab-myst doesn't accept there (SVG), becomes an HTML `<img>`. An image written
@@ -98,16 +151,12 @@ export function embedImages(
   imageData: Record<string, ImageData>,
 ): CellAttachments | undefined {
   if (!imageData || Object.keys(imageData).length === 0) return undefined;
-  // The Markdown writer writes a figure's image as the `{figure}` directive's argument
-  const inFigure = new Set(selectAll('container[kind=figure] image', tree) as GenericNode[]);
   const attachments: CellAttachments = {};
   const usedNames = new Set<string>();
-  (selectAll('image', tree) as GenericNode[]).forEach((image) => {
+  visitWrittenImages(tree, undefined, (image, parent, asDirective) => {
     const url: string | undefined = image.url || image.urlSource;
     const data = url ? imageData[url] : undefined;
     if (!url || !data) return;
-    const asDirective =
-      inFigure.has(image) || Object.keys(image).some((key) => IMAGE_DIRECTIVE_KEYS.includes(key));
     if (mode === 'attachment') {
       if (asDirective) return;
       const name = attachmentName(url, data, usedNames);
@@ -123,7 +172,8 @@ export function embedImages(
       if (image.urlSource) image.urlSource = dataUrl;
       return;
     }
-    const alt = image.alt ? ` alt="${escapeHtml(image.alt)}"` : '';
+    // `alt=""`, as `![](url)` gives, marks an image without alt text as decorative
+    const alt = ` alt="${escapeHtml(image.alt ?? '')}"`;
     const title = image.title ? ` title="${escapeHtml(image.title)}"` : '';
     const html = `<img src="${dataUrl}"${alt}${title}>`;
     Object.keys(image).forEach((key) => {
@@ -131,6 +181,20 @@ export function embedImages(
     });
     image.type = 'html';
     image.value = html;
+    joinNextLine(image, parent);
   });
   return Object.keys(attachments).length > 0 ? attachments : undefined;
+}
+
+/**
+ * Put the text after an HTML image on the image's line. A line that holds only an HTML
+ * tag, at the start of a paragraph or list item, opens an HTML block, which runs to the
+ * next blank line: the paragraph's following lines would be passed through as HTML, so
+ * `**bold**` would show as written. A soft line break and a space render alike.
+ */
+function joinNextLine(html: GenericNode, parent: GenericNode | undefined) {
+  const siblings: GenericNode[] | undefined = parent?.children;
+  const next = siblings?.[siblings.indexOf(html) + 1];
+  if (next?.type !== 'text' || typeof next.value !== 'string') return;
+  if (/^[ \t]*\n/.test(next.value)) next.value = next.value.replace(/^[ \t]*\n[ \t]*/, ' ');
 }
