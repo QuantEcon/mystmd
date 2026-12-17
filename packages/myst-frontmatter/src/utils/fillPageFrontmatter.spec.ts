@@ -821,6 +821,68 @@ describe('filProjectFrontmatter', () => {
       settings: { output_stderr: 'show', myst_to_tex: { codeStyle: 'verbatim' } },
     });
   });
+  it("a page that switches the header off keeps the project's images url", async () => {
+    expect(
+      fillPageFrontmatter(
+        { settings: { myst_to_ipynb: { header: '' } } },
+        {
+          settings: {
+            myst_to_ipynb: { header: 'A header', images_url: 'https://example.org/build/' },
+          },
+        },
+        opts,
+      ).settings,
+    ).toEqual({ myst_to_ipynb: { header: '', images_url: 'https://example.org/build/' } });
+  });
+  it("a page's own images url replaces the project's, and keeps the project's header", async () => {
+    expect(
+      fillPageFrontmatter(
+        { settings: { myst_to_ipynb: { images_url: 'https://example.org/other/' } } },
+        {
+          settings: {
+            myst_to_ipynb: { header: 'A header', images_url: 'https://example.org/build/' },
+          },
+        },
+        opts,
+      ).settings,
+    ).toEqual({
+      myst_to_ipynb: { header: 'A header', images_url: 'https://example.org/other/' },
+    });
+  });
+  it("a page with other settings gets the project's myst_to_ipynb", async () => {
+    expect(
+      fillPageFrontmatter(
+        { settings: { output_stderr: 'remove' } },
+        { settings: { myst_to_ipynb: { images_url: 'https://example.org/build/' } } },
+        opts,
+      ).settings,
+    ).toEqual({
+      output_stderr: 'remove',
+      myst_to_ipynb: { images_url: 'https://example.org/build/' },
+    });
+  });
+  it('myst.yml combines its myst_to_ipynb with that of a file it extends, key by key', async () => {
+    // As config.ts fills the project of myst.yml from the project of the file it extends
+    expect(
+      fillProjectFrontmatter(
+        { settings: { myst_to_ipynb: { images_url: 'https://example.org/build/' } } },
+        { settings: { myst_to_ipynb: { header: 'A header' }, output_stderr: 'remove' } },
+        opts,
+      ).settings,
+    ).toEqual({
+      output_stderr: 'remove',
+      myst_to_ipynb: { header: 'A header', images_url: 'https://example.org/build/' },
+    });
+  });
+  it('myst_to_tex is still replaced as a whole', async () => {
+    expect(
+      fillPageFrontmatter(
+        { settings: { myst_to_tex: { beamer: true } } },
+        { settings: { myst_to_tex: { codeStyle: 'minted' } } },
+        opts,
+      ).settings,
+    ).toEqual({ myst_to_tex: { beamer: true } });
+  });
   it('project lists concatenate and deduplicate', async () => {
     expect(
       fillProjectFrontmatter(

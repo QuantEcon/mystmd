@@ -39,7 +39,8 @@ import { watch } from '../store/reducers.js';
 import type { MystData } from '../transforms/crossReferences.js';
 import { addWarningForFile } from '../utils/addWarningForFile.js';
 import { logMessagesFromVFile } from '../utils/logging.js';
-import { ImageExtensions } from '../utils/resolveExtension.js';
+import type { ImageExtensions } from '../utils/resolveExtension.js';
+import { WEB_IMAGE_EXTENSIONS } from '../utils/resolveExtension.js';
 import { resolveFrontmatterParts } from '../utils/resolveFrontmatterParts.js';
 import { copyStaticFiles } from '../utils/copyStaticFiles.js';
 import version from '../version.js';
@@ -52,18 +53,6 @@ import { toSectionedParts, buildHierarchy, sectionToHeadingLevel } from './searc
 import { SPEC_VERSION } from '../spec-version.js';
 import { cpus } from 'node:os';
 import { opendir } from 'node:fs/promises';
-
-const WEB_IMAGE_EXTENSIONS = [
-  ImageExtensions.mp4,
-  ImageExtensions.webm,
-  ImageExtensions.avif,
-  ImageExtensions.webp,
-  ImageExtensions.svg,
-  ImageExtensions.gif,
-  ImageExtensions.png,
-  ImageExtensions.jpg,
-  ImageExtensions.jpeg,
-];
 
 export type ProcessFileOptions = {
   imageExtensions?: ImageExtensions[];

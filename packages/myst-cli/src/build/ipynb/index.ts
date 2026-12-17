@@ -2,23 +2,28 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import mime from 'mime-types';
-import { isUrl, tic, writeFileToFolder } from 'myst-cli-utils';
+import { hashedFileName, isUrl, tic, writeFileToFolder } from 'myst-cli-utils';
 import { RuleId } from 'myst-common';
 import type { GenericNode, GenericParent } from 'myst-common';
 import { FRONTMATTER_ALIASES, PAGE_FRONTMATTER_KEYS } from 'myst-frontmatter';
 import { outputImageUrl, writeIpynb } from 'myst-to-ipynb';
 import type { IpynbOptions, ImageData } from 'myst-to-ipynb';
+import { MAX_CHARS } from 'nbtx';
 import { filterKeys } from 'simple-validators';
 import { selectAll } from 'unist-util-select';
 import { VFile } from 'vfile';
 import { finalizeMdast } from '../../process/mdast.js';
+import { loadProject } from '../../process/site.js';
+import { castSession } from '../../session/cache.js';
 import type { ISession } from '../../session/types.js';
 import { addWarningForFile } from '../../utils/addWarningForFile.js';
 import { logMessagesFromVFile } from '../../utils/logging.js';
-import { KNOWN_IMAGE_EXTENSIONS } from '../../utils/resolveExtension.js';
+import { createTempFolder } from '../../utils/createTempFolder.js';
+import { KNOWN_IMAGE_EXTENSIONS, WEB_IMAGE_EXTENSIONS } from '../../utils/resolveExtension.js';
 import type { ExportWithOutput, ExportFnOptions } from '../types.js';
 import { cleanOutput } from '../utils/cleanOutput.js';
 import { getFileContent } from '../utils/getFileContent.js';
+import { convertedImageName } from '../../transforms/images.js';
 import { getSourceFolder } from '../../transforms/links.js';
 
 /**
@@ -32,7 +37,7 @@ const FILES_URL = './files/';
 /** The values of the export's `markdown` option, the default first */
 const MARKDOWN = ['commonmark', 'myst'] as const;
 /** The values of the export's `images` option, the default first */
-const IMAGES = ['inline', 'attachment', 'reference'] as const;
+const IMAGES = ['inline', 'attachment', 'reference', 'site'] as const;
 
 /**
  * The value of one of the export's options, or its default (the first value) when it
@@ -71,37 +76,74 @@ export async function runIpynbExport(
   const article = articles[0];
   if (!article?.file) return { tempFolders: [] };
   if (clean) cleanOutput(session, output);
+  // A plain export is CommonMark with its images inline, which core Jupyter and Colab show
+  const markdown = exportOption(session, sourceFile, exportOptions, 'markdown', MARKDOWN);
+  let images = exportOption(session, sourceFile, exportOptions, 'images', IMAGES);
   const [{ mdast, frontmatter }] = await getFileContent(session, [article.file], {
     projectPath,
-    imageExtensions: KNOWN_IMAGE_EXTENSIONS,
+    // An image written without its extension (`fig.*`) is found as the site finds it, so
+    // that `images: site` points at the file the site copies
+    imageExtensions: images === 'site' ? WEB_IMAGE_EXTENSIONS : KNOWN_IMAGE_EXTENSIONS,
     extraLinkTransformers,
     preFrontmatters: [
       filterKeys(article, [...PAGE_FRONTMATTER_KEYS, ...Object.keys(FRONTMATTER_ALIASES)]),
     ],
     execute,
   });
-  const imageWriteFolder = path.join(path.dirname(output), 'files');
-  await finalizeMdast(session, mdast, frontmatter, article.file, {
-    imageWriteFolder,
-    imageAltOutputFolder: FILES_URL,
-    imageExtensions: KNOWN_IMAGE_EXTENSIONS,
-    simplifyFigures: false,
-    useExistingImages: true,
-  });
+  // The address the website serves its images from, ending in `/`
+  const imagesUrl = frontmatter.settings?.myst_to_ipynb?.images_url;
+  if (images === 'site' && !imagesUrl) {
+    addWarningForFile(
+      session,
+      sourceFile,
+      `ipynb export option images: site needs the address the website serves its images from, in settings.myst_to_ipynb.images_url; writing images inline`,
+      'error',
+      { ruleId: RuleId.validFrontmatterExportList },
+    );
+    images = 'inline';
+  }
+  if (images === 'site' && !(await isSitePage(session, article.file, projectPath))) {
+    addWarningForFile(
+      session,
+      sourceFile,
+      `ipynb export with images: site of a page that is not one of the website's pages, so the website has no copy of its images: ${article.file}`,
+      'warn',
+      { ruleId: RuleId.ipynbPageOnSite },
+    );
+  }
+  // With `images: site` the images of outputs are the site's, so the export's own copies of
+  // them are written to a temporary folder rather than `files/`, and removed
+  const imageWriteFolder =
+    images === 'site' ? createTempFolder(session) : path.join(path.dirname(output), 'files');
+  try {
+    await finalizeMdast(session, mdast, frontmatter, article.file, {
+      imageWriteFolder,
+      imageAltOutputFolder: images === 'site' ? imagesUrl : FILES_URL,
+      imageExtensions: KNOWN_IMAGE_EXTENSIONS,
+      simplifyFigures: false,
+      useExistingImages: true,
+    });
+  } finally {
+    if (images === 'site') fs.rmSync(imageWriteFolder, { recursive: true, force: true });
+  }
   const vfile = new VFile();
   vfile.path = output;
   // Build ipynb options from export config
-  const ipynbOpts: IpynbOptions = {};
+  const ipynbOpts: IpynbOptions = { markdown };
   // A project's header reaches every page; a page's own `header: ''` switches it off.
   const header = frontmatter.settings?.myst_to_ipynb?.header;
   if (header) ipynbOpts.header = header;
-  // A plain export is CommonMark with its images inline, which core Jupyter and Colab show
-  ipynbOpts.markdown = exportOption(session, sourceFile, exportOptions, 'markdown', MARKDOWN);
-  ipynbOpts.images = exportOption(session, sourceFile, exportOptions, 'images', IMAGES);
-  // Every local image points at a copy in `files/`, which is made once the notebook
-  // is written, if the notebook still refers to it rather than embedding it
-  const copies = planLocalImageCopies(session, mdast, article.file, imageWriteFolder);
-  if (ipynbOpts.images !== 'reference') {
+  // With `images: site` the notebook refers to the website's copies, and needs no copy of its own
+  ipynbOpts.images = images === 'site' ? 'reference' : images;
+  let copies = new Map<string, LocalImageCopy>();
+  if (images === 'site') {
+    pointImagesAtWebsite(session, mdast, article.file, path.dirname(output), imagesUrl as string);
+  } else {
+    // Every local image points at a copy in `files/`, which is made once the notebook
+    // is written, if the notebook still refers to it rather than embedding it
+    copies = planLocalImageCopies(session, mdast, article.file, imageWriteFolder);
+  }
+  if (images === 'inline' || images === 'attachment') {
     // Collect image data from the AST — read files and base64-encode
     ipynbOpts.imageData = await collectImageData(
       session,
@@ -113,6 +155,9 @@ export async function runIpynbExport(
   }
   const mdOut = writeIpynb(vfile, mdast as any, frontmatter, ipynbOpts);
   logMessagesFromVFile(session, mdOut);
+  if (images === 'site') {
+    warnOutputImagesNotOnSite(session, article.file, mdast, mdOut.result as string);
+  }
   copyReferencedImages(session, article.file, copies, mdOut.result as string);
   session.log.info(toc(`📓 Exported IPYNB in %s, copying to ${output}`));
   writeFileToFolder(output, mdOut.result as string);
@@ -168,26 +213,27 @@ export function imageCopyName(name: string, content: Buffer): string {
 }
 
 /**
- * Point each of the page's local images at a copy in the export's `files/`
- * folder, the folder the images made from outputs are written to, and return the
- * copies to make, by url.
+ * Point each of the page's local images at the url that `urlOf` gives for its file,
+ * which is asked once for each file.
  *
  * The notebook is written away from the page, so an image's path relative to the
  * page leads nowhere from the notebook. A path written with a space or a
  * non-ASCII character is percent-encoded on the node, so the decoded path is
  * looked for too. Remote images and `data:` URLs resolve from anywhere, and an
- * image already in the export folder needs no copy; both are left as they are.
- * An image that is not found is reported, and keeps its path.
+ * image already in the export folder is found from the notebook; both are left as
+ * they are. An image that is not found, or whose file `urlOf` can't read, is
+ * reported, and keeps its path. `onFound` is called for each local image that is
+ * found, with the folder its path is relative to.
  */
-export function planLocalImageCopies(
+function pointLocalImages(
   session: ISession,
   mdast: GenericParent,
   sourceFile: string,
-  imageWriteFolder: string,
-): Map<string, LocalImageCopy> {
-  const exportFolder = path.dirname(imageWriteFolder);
-  const copies = new Map<string, LocalImageCopy>();
-  const copyUrls = new Map<string, string>(); // image file → url of its copy
+  exportFolder: string,
+  urlOf: (source: string) => string,
+  onFound?: (image: GenericNode, url: string, sourceFolder: string) => void,
+) {
+  const urls = new Map<string, string>(); // image file → its url
   (selectAll('image', mdast) as GenericNode[]).forEach((image) => {
     const url: string = image.urlSource || image.url;
     if (!url || isUrl(url) || url.startsWith('data:')) return;
@@ -198,16 +244,7 @@ export function planLocalImageCopies(
       source = paths
         .map((relative) => path.join(sourceFolder, relative))
         .find((file) => isFile(file));
-      if (source && !copyUrls.has(source)) {
-        const name = path.basename(source);
-        const copyName = imageCopyName(name, fs.readFileSync(source));
-        copyUrls.set(source, `${FILES_URL}${copyName}`);
-        copies.set(`${FILES_URL}${copyName}`, {
-          source,
-          destination: path.join(imageWriteFolder, copyName),
-          name,
-        });
-      }
+      if (source && !urls.has(source)) urls.set(source, urlOf(source));
     } catch (err) {
       // An image that can't be read (no permission) keeps its path
       const reason = (err as NodeJS.ErrnoException).code ?? (err as Error).message;
@@ -218,7 +255,10 @@ export function planLocalImageCopies(
       return;
     }
     if (!source) {
-      if (paths.some((relative) => fs.existsSync(path.join(exportFolder, relative)))) return;
+      if (paths.some((relative) => fs.existsSync(path.join(exportFolder, relative)))) {
+        onFound?.(image, url, sourceFolder);
+        return;
+      }
       addWarningForFile(
         session,
         sourceFile,
@@ -231,12 +271,150 @@ export function planLocalImageCopies(
       );
       return;
     }
-    const copyUrl = copyUrls.get(source) as string;
-    image.url = copyUrl;
+    onFound?.(image, url, sourceFolder);
+    const newUrl = urls.get(source) as string;
+    image.url = newUrl;
     // The Markdown writer writes a figure's `urlSource` rather than its `url`
-    if (image.urlSource) image.urlSource = copyUrl;
+    if (image.urlSource) image.urlSource = newUrl;
+  });
+}
+
+/**
+ * Point each of the page's local images at a copy in the export's `files/`
+ * folder, the folder the images made from outputs are written to, and return the
+ * copies to make, by url. Images are found as `pointLocalImages` finds them.
+ */
+export function planLocalImageCopies(
+  session: ISession,
+  mdast: GenericParent,
+  sourceFile: string,
+  imageWriteFolder: string,
+): Map<string, LocalImageCopy> {
+  const copies = new Map<string, LocalImageCopy>();
+  pointLocalImages(session, mdast, sourceFile, path.dirname(imageWriteFolder), (source) => {
+    const name = path.basename(source);
+    const copyName = imageCopyName(name, fs.readFileSync(source));
+    const url = `${FILES_URL}${copyName}`;
+    copies.set(url, { source, destination: path.join(imageWriteFolder, copyName), name });
+    return url;
   });
   return copies;
+}
+
+/**
+ * The name of a website's copy of an image: the name a site build gives the copy it makes
+ * (`hashedFileName`), or, for an image in a format browsers can't show, the name of the
+ * copy the site build converts it to.
+ */
+export function websiteImageName(source: string): string {
+  return convertedImageName(hashedFileName(source), WEB_IMAGE_EXTENSIONS);
+}
+
+/**
+ * A file name written as a url path segment: percent-encoded, with `(` and `)` encoded
+ * too, so that the url can't end a Markdown link early.
+ *
+ * A name shortened in the middle of a character that takes two UTF-16 units (an emoji)
+ * keeps half of it, which the file system writes as U+FFFD, and which can't be encoded;
+ * so it is written as U+FFFD here too.
+ */
+export function encodeUrlName(name: string): string {
+  const wellFormed = name.replace(
+    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+    '�',
+  );
+  return encodeURIComponent(wellFormed).replace(/\(/g, '%28').replace(/\)/g, '%29');
+}
+
+/**
+ * Point each of the page's local images at the website's copy of it, for `images: site`:
+ * `imagesUrl`, the address the website serves its images from (ending in `/`), followed
+ * by the copy's name (`websiteImageName`). Nothing is copied. Images are found as
+ * `pointLocalImages` finds them.
+ *
+ * A site build looks for an image only by its path as written, relative to the same
+ * folder, so an image the export finds otherwise has no copy on the website, and is
+ * reported: one whose path is percent-encoded on the node (`my%20plot.png`, from
+ * Markdown image syntax), or one found in the export folder.
+ */
+export function pointImagesAtWebsite(
+  session: ISession,
+  mdast: GenericParent,
+  sourceFile: string,
+  exportFolder: string,
+  imagesUrl: string,
+) {
+  pointLocalImages(
+    session,
+    mdast,
+    sourceFile,
+    exportFolder,
+    (source) => `${imagesUrl}${encodeUrlName(websiteImageName(source))}`,
+    (image, url, sourceFolder) => {
+      // As `saveImageInStaticFolder` looks for it
+      const siteFile = path.join(sourceFolder, url);
+      if (fs.existsSync(siteFile)) return;
+      addWarningForFile(
+        session,
+        sourceFile,
+        `The website has no copy of image "${url}": a site build looks for it at ${siteFile}`,
+        'warn',
+        {
+          position: image.position,
+          ruleId: RuleId.ipynbImagesOnSite,
+          note:
+            decodePath(url) !== url
+              ? 'A site build does not decode a percent-encoded path'
+              : undefined,
+        },
+      );
+    },
+  );
+}
+
+/**
+ * Whether `file` is one of the pages of the project's website, whose images a site build
+ * copies.
+ */
+export async function isSitePage(
+  session: ISession,
+  file: string,
+  projectPath?: string,
+): Promise<boolean> {
+  const { pages } = await loadProject(session, projectPath ?? path.resolve('.'));
+  return pages.some((page) => path.resolve(page.file) === path.resolve(file));
+}
+
+/**
+ * Report, for `images: site`, each image of a figure's output that the notebook refers to
+ * and that the website has no file for: an SVG of up to nbtx's `MAX_CHARS` characters,
+ * which a site build keeps in its page. The export writes a file for every output.
+ */
+export function warnOutputImagesNotOnSite(
+  session: ISession,
+  sourceFile: string,
+  mdast: GenericParent,
+  notebook: string,
+) {
+  const cache = castSession(session);
+  (selectAll('container[kind=figure] output', mdast) as GenericNode[]).forEach((output) => {
+    const url = outputImageUrl(output);
+    if (!url || !notebook.includes(url)) return;
+    const [mimeType, item] =
+      Object.entries(output.jupyter_data.data as Record<string, any>).find(
+        ([, data]) => data?.path === url,
+      ) ?? [];
+    if (!mimeType?.startsWith('image/svg') || !item?.hash) return;
+    const content = cache.$outputs[item.hash]?.[0];
+    if (content === undefined || content.length > MAX_CHARS) return;
+    addWarningForFile(
+      session,
+      sourceFile,
+      `The website has no file for the SVG image of a cell's output (${url}): a site build keeps an SVG of up to ${MAX_CHARS} characters in its page`,
+      'warn',
+      { position: output.position, ruleId: RuleId.ipynbImagesOnSite },
+    );
+  });
 }
 
 /**

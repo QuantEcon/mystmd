@@ -128,7 +128,7 @@ beamer
 
 ## Notebook Export Settings
 
-Adding an object of `myst_to_ipynb` to the settings controls what every [notebook export](./creating-notebooks.md) contains.
+Adding an object of `myst_to_ipynb` to the settings controls what every [notebook export](./creating-notebooks.md) contains. Set in `myst.yml`, or in a file it `extends:`, it applies to every page. A page's own `myst_to_ipynb` is combined with the project's key by key, so a page that sets one key keeps the project's others, and a `myst.yml` that sets one key keeps the others from a file it `extends:`.
 
 (setting:myst_to_ipynb:header)=
 header
@@ -145,7 +145,21 @@ header
             </div>
     ```
 
-    Set in `myst.yml`, or in a file it `extends:`, it applies to every page. A page can switch it off with `header: ''` in its own frontmatter settings. A page that sets any `myst_to_ipynb` key replaces the project's whole `myst_to_ipynb` object.
+    A page can switch it off with `header: ''` in its own frontmatter settings, and keeps the project's other `myst_to_ipynb` settings.
+
+(setting:myst_to_ipynb:images_url)=
+images_url
+: The address the project's website serves its images from, which an export with `images: site` writes before the website's name for each image (see [](#ipynb-images-site)). It must be an `http` or `https` URL with no query or fragment, and it gets a `/` added if it doesn't end with one. For a static HTML build (`myst build --html`), it is the website's address followed by `build/`, the folder the build puts the website's images in.
+
+    ```{code-block} yaml
+    :filename: myst.yml
+    project:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/build/
+    ```
+
+    A page can set its own address in its frontmatter settings.
 
 (setting:error_rules)=
 

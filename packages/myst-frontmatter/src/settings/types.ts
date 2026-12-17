@@ -11,6 +11,11 @@ export type MystToIpynbSettings = {
    * such as a logo header. An empty string (on a page) means no header cell.
    */
   header?: string;
+  /**
+   * The address a website serves its images from, ending in `/`, which the export's
+   * `images: site` writes each image's name after.
+   */
+  images_url?: string;
 };
 
 export type ParserSettings = {

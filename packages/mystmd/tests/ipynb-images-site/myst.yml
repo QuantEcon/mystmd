@@ -1,0 +1,11 @@
+# With `images: site`, a notebook's images point at the website's copies of them,
+# at the address set here, which gets a `/` added.
+version: 1
+project:
+  title: Images on the website
+  toc:
+    - file: index.md
+    - file: encoded.md
+  settings:
+    myst_to_ipynb:
+      images_url: https://example.org/build

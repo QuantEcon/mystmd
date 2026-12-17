@@ -1,5 +1,5 @@
-# The header comes from base.yml through `extends:`; the project's own
-# settings sit beside it after the one-level settings merge.
+# The header comes from base.yml through `extends:`; the address of the website's
+# images, set here, sits beside it, since `myst_to_ipynb` is combined key by key.
 version: 1
 extends:
   - base.yml
@@ -7,3 +7,5 @@ project:
   title: Notebook header
   settings:
     output_stderr: remove
+    myst_to_ipynb:
+      images_url: https://example.org/build/

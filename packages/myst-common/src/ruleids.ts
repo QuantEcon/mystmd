@@ -22,6 +22,8 @@ export enum RuleId {
   texRenders = 'tex-renders',
   exportExtensionCorrect = 'export-extension-correct',
   exportArticleExists = 'export-article-exists',
+  ipynbPageOnSite = 'ipynb-page-on-site',
+  ipynbImagesOnSite = 'ipynb-images-on-site',
   // Parse rules
   texParses = 'tex-parses',
   jatsParses = 'jats-parses',
@@ -140,6 +142,10 @@ export const RULE_ID_DESCRIPTIONS: Record<RuleId, string> = {
   [RuleId.texRenders]: 'LaTeX/Typst document renders without errors',
   [RuleId.exportExtensionCorrect]: 'Export file has the correct extension for its format',
   [RuleId.exportArticleExists]: 'Article file specified in export configuration exists',
+  [RuleId.ipynbPageOnSite]:
+    'Page exported to a notebook with `images: site` is one of the website pages',
+  [RuleId.ipynbImagesOnSite]:
+    'Image in a notebook exported with `images: site` has a copy on the website',
   // Parse rules
   [RuleId.texParses]: 'LaTeX content parses without syntax errors',
   [RuleId.jatsParses]: 'JATS XML parses without syntax errors',

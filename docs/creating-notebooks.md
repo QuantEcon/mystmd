@@ -107,6 +107,9 @@ The export's `images` option says how a notebook holds its local images:
 - * `reference`
   * A link to a copy of each image in a `files/` folder next to the notebook, such as `![alt](./files/plot-<hash>.png)`
   * Wherever the `files/` folder goes with the notebook
+- * `site`
+  * A link to the project website's copy of each image, such as `![alt](https://example.org/build/plot-<hash>.png)`
+  * Anywhere online, once the website has the images
 ```
 
 With `markdown: commonmark`, these include the images of a cell's output in a figure. Remote images (http/https URLs) and `data:` URLs are left as they are, and a local image that cannot be found is reported as an error.
@@ -143,6 +146,40 @@ With `images: reference`, a local image is copied into a `files/` folder next to
 
 For the notebook of earlier versions of the export, set `markdown: myst` and `images: reference`.
 
+(ipynb-images-site)=
+### Images on the website
+
+With `images: site`, a notebook points each local image at the copy that the project's website already serves, so the notebook stays small, needs no other file, and shows its images wherever it is online, as in Google Colab. Set the address the website serves its images from as [`myst_to_ipynb.images_url`](#setting:myst_to_ipynb:images_url) in the project's settings. For a static HTML build (`myst build --html`), that is the website's address followed by `build/`, the folder the build puts the website's images in:
+
+```{code-block} yaml
+:filename: myst.yml
+project:
+  settings:
+    myst_to_ipynb:
+      images_url: https://example.org/build/
+```
+
+```{code-block} yaml
+:filename: my-document.md
+---
+exports:
+  - format: ipynb
+    images: site
+    output: exports/my-document.ipynb
+---
+```
+
+Each image is written as the address followed by the name the website build gives its copy: the start of the image's name, a hash of its content and its extension, percent-encoded, as in `https://example.org/build/my%20plot-<hash>.png` for `fig/my plot.png`. The name keeps its hash until the image changes, so a notebook keeps its images from one deploy to the next. An image that the website converts to a format browsers show (a TIFF, PDF or EPS to PNG, a MOV or AVI to MP4) points at the converted copy, which assumes the website's build had the tool to convert it (imagemagick, or ffmpeg for video). An image written without its extension (`fig.*`) is found as the website finds it, which prefers the formats browsers show, videos first: so a notebook can point at an SVG, WebP or AVIF image, or a video, where the other modes give a PNG. With `markdown: commonmark`, a figure of a cell's output points at the website's file for that output, `https://example.org/build/<hash>.png`. Nothing is copied into `files/`, and remote images and `data:` URLs are left as they are. Without `images_url`, `images: site` is reported as an error, and the images are written inline, as by default.
+
+A notebook shows only the images the website has:
+
+- The page must be one of the website's pages. An export of a page that isn't, such as a page left out of the table of contents, is reported (rule `ipynb-page-on-site`).
+- An image the website's build doesn't find is reported (rule `ipynb-images-on-site`): a path in Markdown image syntax with a space or a non-ASCII character, which the website's build looks for percent-encoded, or an image found only next to the notebook. So is a figure of a cell's output whose only image is an SVG of up to 25,000 characters, which the website keeps in its page rather than in a file.
+- A new or changed image is missing until the website is deployed with it, and a deploy replaces the website's old files, so a notebook saved before an image changed loses that image. Unchanged images keep their address.
+- A figure of a cell's output matches the website's file only when the website and the export have the same output: a notebook executed separately for each (`--execute`) can give an output that differs.
+
+Both rules are warnings, which [`error_rules`](#setting:error_rules) can silence or make errors.
+
 ## Export options
 
 ```{list-table} ipynb export options
@@ -160,10 +197,10 @@ For the notebook of earlier versions of the export, set `markdown: myst` and `im
   * `commonmark` (default), `myst`
   * Markdown format for notebook cells
 - * `images`
-  * `inline` (default), `attachment`, `reference`
-  * How a notebook holds its local images — as `data:` URLs, as cell attachments, or as links to copies in `files/` (see [](#ipynb-images))
+  * `inline` (default), `attachment`, `reference`, `site`
+  * How a notebook holds its local images — as `data:` URLs, as cell attachments, as links to copies in `files/`, or as links to the website's copies (see [](#ipynb-images))
 ```
 
 Any other value of `markdown` or `images` is reported with a warning, and the default is used.
 
-To open every exported notebook with the same cell, such as a logo header, set [`myst_to_ipynb.header`](#setting:myst_to_ipynb:header) in the project's settings.
+To open every exported notebook with the same cell, such as a logo header, set [`myst_to_ipynb.header`](#setting:myst_to_ipynb:header) in the project's settings. For `images: site`, set the address of the website's images as [`myst_to_ipynb.images_url`](#setting:myst_to_ipynb:images_url).

@@ -6,6 +6,7 @@ import { fillNumbering } from '../numbering/validators.js';
 import { USE_PROJECT_FALLBACK } from '../page/validators.js';
 import type { PageFrontmatter } from '../page/types.js';
 import type { ProjectFrontmatter } from '../project/types.js';
+import { fillMystToIpynbSettings } from '../settings/validatorsMystToIpynb.js';
 import type { SiteFrontmatter } from '../site/types.js';
 import { normalizeJsonToString } from './normalizeString.js';
 import { isStashPlaceholder, stashPlaceholder } from './referenceStash.js';
@@ -213,6 +214,12 @@ export function fillProjectFrontmatter(
       ...(filler.settings ?? {}),
       ...(base.settings ?? {}),
     };
+    // A page that sets one `myst_to_ipynb` key keeps the project's others
+    const myst_to_ipynb = fillMystToIpynbSettings(
+      base.settings?.myst_to_ipynb,
+      filler.settings?.myst_to_ipynb,
+    );
+    if (myst_to_ipynb) frontmatter.settings.myst_to_ipynb = myst_to_ipynb;
   }
 
   if (filler.identifiers || base.identifiers) {

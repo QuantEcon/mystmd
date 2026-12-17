@@ -6,6 +6,11 @@ exports:
   - format: ipynb
     markdown: myst
     output: _build/exports/svg-myst.ipynb
+  # The project sets no address for the website's images, so this is reported, and
+  # the images are inline, as by default
+  - format: ipynb
+    images: site
+    output: _build/exports/svg-site.ipynb
 ---
 
 An SVG image, which CommonMark can only show inline as HTML:
