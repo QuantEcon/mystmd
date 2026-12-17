@@ -159,7 +159,7 @@ images_url
           images_url: https://example.org/build/
     ```
 
-    A page can set its own address in its frontmatter settings.
+    A page can set its own address in its frontmatter settings. An invalid address on a page is reported, and the page then uses the project's address, if the project sets one; otherwise its images are written inline.
 
 (setting:error_rules)=
 
