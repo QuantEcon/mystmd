@@ -168,3 +168,52 @@ cases:
           name: python
       nbformat: 4
       nbformat_minor: 2
+
+  - title: inline mode doesn't pad a table's column to an image's data url
+    options:
+      markdown: commonmark
+      images: inline
+      imageData:
+        ./files/plot.png:
+          mime: image/png
+          data: EEEEEEEEEEEEEEEEEEEEEEEE
+    mdast:
+      type: root
+      children:
+        - type: table
+          children:
+            - type: tableRow
+              children:
+                - type: tableCell
+                  header: true
+                  children:
+                    - type: text
+                      value: Name
+                - type: tableCell
+                  header: true
+                  children:
+                    - type: text
+                      value: Plot
+            - type: tableRow
+              children:
+                - type: tableCell
+                  children:
+                    - type: text
+                      value: a
+                - type: tableCell
+                  children:
+                    - type: image
+                      url: ./files/plot.png
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "| Name | Plot |\n"
+            - "| - | - |\n"
+            - "| a | ![](data:image/png;base64,EEEEEEEEEEEEEEEEEEEEEEEE) |"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2

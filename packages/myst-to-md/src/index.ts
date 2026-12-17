@@ -15,7 +15,20 @@ import type { PageFrontmatter } from 'myst-frontmatter';
 const FOOTNOTE_HANDLER_KEYS = ['footnoteDefinition', 'footnoteReference'];
 const TABLE_HANDLER_KEYS = ['table', 'tableRow', 'tableCell'];
 
-export function writeMd(file: VFile, node: Root, frontmatter?: PageFrontmatter) {
+export type WriteMdOptions = {
+  /**
+   * Pad a table's cells so that its pipes line up (the default). A long cell, such as
+   * an image with a `data:` url, then pads every cell of its column to its length.
+   */
+  tablePipeAlign?: boolean;
+};
+
+export function writeMd(
+  file: VFile,
+  node: Root,
+  frontmatter?: PageFrontmatter,
+  opts?: WriteMdOptions,
+) {
   const handlers = {
     ...directiveHandlers,
     ...roleHandlers,
@@ -38,7 +51,10 @@ export function writeMd(file: VFile, node: Root, frontmatter?: PageFrontmatter) 
       ...handlers,
       ...unsupported,
     },
-    extensions: [gfmFootnoteToMarkdown(), gfmTableToMarkdown()],
+    extensions: [
+      gfmFootnoteToMarkdown(),
+      gfmTableToMarkdown({ tablePipeAlign: opts?.tablePipeAlign }),
+    ],
   };
   const validators = { ...directiveValidators, ...miscValidators };
   runValidators(node, validators, file);

@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { unified } from 'unified';
-import mystToMd from '../src';
+import mystToMd, { writeMd } from '../src';
+import { VFile } from 'vfile';
 
 type TestCase = {
   title: string;
@@ -87,5 +88,30 @@ describe('myst-to-md frontmatter', () => {
     expect(file.result).toEqual(
       '---\ntitle: My Title\nlicense:\n  content: Apache-2.0\n  code: CC-BY-3.0\n---\nHello world!',
     );
+  });
+});
+
+describe('myst-to-md tables', () => {
+  const cell = (value: string) => ({ type: 'tableCell', children: [{ type: 'text', value }] });
+  const table = () => ({
+    type: 'root',
+    children: [
+      {
+        type: 'table',
+        children: [
+          { type: 'tableRow', children: [cell('a'), cell('b')] },
+          { type: 'tableRow', children: [cell('a long cell'), cell('c')] },
+        ],
+      },
+    ],
+  });
+  test('pads cells so that the pipes line up, by default', () => {
+    expect(writeMd(new VFile(), table() as any).result).toEqual(
+      '| a           | b |\n| ----------- | - |\n| a long cell | c |',
+    );
+  });
+  test('writes cells unpadded with tablePipeAlign: false', () => {
+    const file = writeMd(new VFile(), table() as any, undefined, { tablePipeAlign: false });
+    expect(file.result).toEqual('| a | b |\n| - | - |\n| a long cell | c |');
   });
 });

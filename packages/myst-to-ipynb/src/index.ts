@@ -267,7 +267,9 @@ export function writeIpynb(
         if (markdownFormat !== 'commonmark') blockTree = copyNodes(blockTree);
         attachments = embedImages(blockTree, options.images, options.imageData);
       }
-      const md = writeMd(file, blockTree).result as string;
+      // An inline image's `data:` url would pad every cell of its table column to its length
+      const mdOpts = options?.images === 'inline' ? { tablePipeAlign: false } : undefined;
+      const md = writeMd(file, blockTree, undefined, mdOpts).result as string;
       const cleanMd = stripBlockMarkers(md);
       const cell: Record<string, any> = {
         cell_type: 'markdown' as const,

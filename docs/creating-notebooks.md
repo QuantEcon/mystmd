@@ -113,7 +113,7 @@ With `markdown: commonmark`, these include the images of a cell's output in a fi
 
 ### Inline images
 
-With `images: inline`, the default, a notebook needs no other file, so it can be downloaded, uploaded to Google Colab or sent by email. An image is written in Markdown image syntax, or, with `markdown: myst`, as the argument of its `{image}` or `{figure}` directive (`{image} data:image/png;base64,…`). An SVG image in Markdown image syntax is written as an HTML `<img src="data:image/svg+xml;base64,…">` instead, with its alt text and title, since jupyterlab-myst shows an SVG `data:` URL in Markdown image syntax as raw text.
+With `images: inline`, the default, a notebook needs no other file, so it can be downloaded, uploaded to Google Colab or sent by email. An image is written in Markdown image syntax, or, with `markdown: myst`, as the argument of its `{image}` or `{figure}` directive (`{image} data:image/png;base64,…`). An SVG image in Markdown image syntax is written as an HTML `<img src="data:image/svg+xml;base64,…">` instead, with its alt text and title, since jupyterlab-myst shows an SVG `data:` URL in Markdown image syntax as raw text. A table that holds an inline image is written without padding its cells, which would otherwise repeat the URL's length in every row. A file that isn't an image, such as a PDF in image syntax, isn't inlined: it stays a link to its copy in `files/`.
 
 An inline image adds about a third to the image's size, is stored again at each use, and shows as base64 in the cell's source while the cell is edited.
 

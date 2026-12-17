@@ -538,7 +538,9 @@ export function transformToCommonMark(tree: GenericNode, opts?: CommonMarkOption
     // myst-to-md's labelWrapper from adding `(identifier)=\n` prefixes
     // to headings, paragraphs, blockquotes, lists, etc.
     // This runs AFTER transformNode so transforms can still use label/identifier.
+    // A footnote's label is its Markdown (`[^a]`, `[^a]: …`), so footnotes keep theirs.
     for (const child of tree.children) {
+      if (child.type === 'footnoteReference' || child.type === 'footnoteDefinition') continue;
       delete child.identifier;
       delete child.label;
     }

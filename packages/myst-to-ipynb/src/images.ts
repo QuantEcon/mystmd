@@ -151,7 +151,7 @@ function visitWrittenImages(
  *   A directive can't hold an attachment, so an image written as one keeps its url.
  *
  * An image whose url has no data (a remote image, a `data:` url, a file that wasn't
- * found) keeps its url.
+ * found) keeps its url, and so, in `inline` mode, does a file that isn't an image.
  */
 export function embedImages(
   tree: GenericNode,
@@ -173,6 +173,8 @@ export function embedImages(
       delete image.urlSource;
       return;
     }
+    // Only an image is shown inline; another file (a PDF, a video) stays a link to its copy
+    if (!data.mime.startsWith('image/')) return;
     const dataUrl = `data:${data.mime};base64,${data.data}`;
     if (asDirective || MARKDOWN_DATA_TYPES.includes(data.mime)) {
       image.url = dataUrl;

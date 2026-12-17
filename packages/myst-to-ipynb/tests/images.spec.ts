@@ -181,6 +181,26 @@ describe('embedImages: attachment', () => {
     );
   });
 
+  test("finds a figure's own image after its placeholder", () => {
+    const tree = figure({ type: 'image', url: 'fig.png' });
+    tree.children?.[0].children?.unshift({ type: 'image', url: 'ph.png', placeholder: true });
+    embedImages(tree, 'inline', { 'fig.png': PNG, 'ph.png': { mime: 'image/png', data: 'BBBB' } });
+    expect(md(tree)).toBe(
+      ':::{figure} data:image/png;base64,AAAA\n:name: fig-a\n:placeholder: data:image/png;base64,BBBB\n\nCap\n:::',
+    );
+  });
+
+  test("attaches an image in a figure's legend", () => {
+    const tree = figure({ type: 'image', url: 'fig.png' });
+    tree.children?.[0].children?.push({
+      type: 'legend',
+      children: [{ type: 'paragraph', children: [image('leg.png')] }],
+    });
+    const attachments = embedImages(tree, 'attachment', { 'fig.png': PNG, 'leg.png': PNG });
+    expect(Object.keys(attachments ?? {})).toEqual(['leg.png']);
+    expect(md(tree)).toContain('![](attachment:leg.png)');
+  });
+
   test('attaches no image in a block that is removed or hidden', () => {
     const para = (url: string) => ({ type: 'paragraph', children: [image(url)] });
     const tree: GenericNode = {
@@ -347,6 +367,16 @@ describe('embedImages: inline', () => {
     };
     embedImages(tree, 'inline', { 'fig.png': PNG });
     expect(md(tree)).toBe(':::{figure} data:image/png;base64,AAAA\n:name: fig-a\n\nCap\n:::');
+  });
+
+  test("leaves a file that isn't an image, such as a PDF or a video, with its url", () => {
+    const tree = cell(image('doc.pdf'), image('clip.mp4'), image('plot.png'));
+    embedImages(tree, 'inline', {
+      'doc.pdf': { mime: 'application/pdf', data: 'JVBE' },
+      'clip.mp4': { mime: 'video/mp4', data: 'AAAA' },
+      'plot.png': PNG,
+    });
+    expect(md(tree)).toBe('![](doc.pdf)![](clip.mp4)![](data:image/png;base64,AAAA)');
   });
 
   test('leaves images without data as they are', () => {
