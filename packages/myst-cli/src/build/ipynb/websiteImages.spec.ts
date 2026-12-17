@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writeIpynb } from 'myst-to-ipynb';
+import { VFile } from 'vfile';
 import type { ISession } from '../../session/types.js';
 import { transformImageFormats, transformImagesToDisk } from '../../transforms/images.js';
 import { addWarningForFile } from '../../utils/addWarningForFile.js';
@@ -12,6 +14,7 @@ import {
   encodeUrlName,
   isSitePage,
   pointImagesAtWebsite,
+  warnImagesNotOnSite,
   warnOutputImagesNotOnSite,
   websiteImageName,
 } from './index';
@@ -162,6 +165,12 @@ describe('pointImagesAtWebsite', () => {
   });
   const run = (mdast: any) =>
     pointImagesAtWebsite(session, mdast, sourceFile, exportFolder, ADDRESS);
+  /** Point the images at the website, then report those it has no copy of that the notebook refers to */
+  const runAndReport = (mdast: any, notebookOf = (node: any) => JSON.stringify(node)) => {
+    const notOnSite = run(mdast);
+    warnImagesNotOnSite(session, sourceFile, notOnSite, notebookOf(mdast));
+    return notOnSite;
+  };
 
   beforeEach(() => {
     project = fs.mkdtempSync(path.join(os.tmpdir(), 'myst-ipynb-website-'));
@@ -229,7 +238,7 @@ describe('pointImagesAtWebsite', () => {
 
   it('points a percent-encoded path at the address, and reports that the site has no copy', () => {
     const mdast = images('fig/my%20plot.png');
-    run(mdast);
+    runAndReport(mdast);
     expect(mdast.children[0].url).toMatch(
       /^https:\/\/example\.org\/build\/my%20plot-[a-f0-9]{32}\.png$/,
     );
@@ -250,7 +259,7 @@ describe('pointImagesAtWebsite', () => {
     fs.mkdirSync(exportFolder);
     fs.writeFileSync(path.join(exportFolder, 'made.png'), 'MADE');
     const mdast = images('made.png');
-    run(mdast);
+    runAndReport(mdast);
     expect(mdast.children[0].url).toBe('made.png');
     expect(addWarningForFile).toHaveBeenCalledTimes(1);
     expect(addWarningForFile).toHaveBeenCalledWith(
@@ -263,8 +272,47 @@ describe('pointImagesAtWebsite', () => {
   });
 
   it('does not report an image the site finds, a path with a space written as a space', () => {
-    run(images('fig/plot.png', 'fig/my plot.png', '/pages/fig/plot.png'));
+    expect(runAndReport(images('fig/plot.png', 'fig/my plot.png', '/pages/fig/plot.png'))).toEqual(
+      [],
+    );
     expect(addWarningForFile).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing before the notebook is written', () => {
+    fs.mkdirSync(exportFolder);
+    fs.writeFileSync(path.join(exportFolder, 'made.png'), 'MADE');
+    expect(run(images('fig/my%20plot.png', 'made.png'))).toHaveLength(2);
+    expect(addWarningForFile).not.toHaveBeenCalled();
+  });
+
+  it('does not report an image in a block the notebook leaves out (visibility hide or remove)', () => {
+    fs.mkdirSync(exportFolder);
+    fs.writeFileSync(path.join(exportFolder, 'made.png'), 'MADE');
+    const block = (url: string, visibility?: string) => ({
+      type: 'block',
+      ...(visibility ? { visibility } : {}),
+      children: [{ type: 'paragraph', children: [{ type: 'image', url }] }],
+    });
+    const mdast = {
+      type: 'root',
+      children: [
+        block('made.png'),
+        block('fig/my%20plot.png', 'hide'),
+        block('fig/my%20plot.png', 'remove'),
+      ],
+    };
+    const written = (node: any) =>
+      writeIpynb(new VFile(), node, undefined, { markdown: 'commonmark', images: 'reference' })
+        .result as string;
+    expect(runAndReport(mdast, written)).toHaveLength(3);
+    expect(addWarningForFile).toHaveBeenCalledTimes(1);
+    expect(addWarningForFile).toHaveBeenCalledWith(
+      session,
+      sourceFile,
+      expect.stringContaining('The website has no copy of image "made.png"'),
+      'warn',
+      expect.anything(),
+    );
   });
 });
 

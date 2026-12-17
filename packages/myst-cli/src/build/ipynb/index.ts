@@ -79,17 +79,22 @@ export async function runIpynbExport(
   // A plain export is CommonMark with its images inline, which core Jupyter and Colab show
   const markdown = exportOption(session, sourceFile, exportOptions, 'markdown', MARKDOWN);
   let images = exportOption(session, sourceFile, exportOptions, 'images', IMAGES);
-  const [{ mdast, frontmatter }] = await getFileContent(session, [article.file], {
-    projectPath,
-    // An image written without its extension (`fig.*`) is found as the site finds it, so
-    // that `images: site` points at the file the site copies
-    imageExtensions: images === 'site' ? WEB_IMAGE_EXTENSIONS : KNOWN_IMAGE_EXTENSIONS,
-    extraLinkTransformers,
-    preFrontmatters: [
-      filterKeys(article, [...PAGE_FRONTMATTER_KEYS, ...Object.keys(FRONTMATTER_ALIASES)]),
-    ],
-    execute,
-  });
+  const articleFile = article.file;
+  const readPage = async (mode: (typeof IMAGES)[number]) => {
+    const [content] = await getFileContent(session, [articleFile], {
+      projectPath,
+      // An image written without its extension (`fig.*`) is found as the site finds it, so
+      // that `images: site` points at the file the site copies
+      imageExtensions: mode === 'site' ? WEB_IMAGE_EXTENSIONS : KNOWN_IMAGE_EXTENSIONS,
+      extraLinkTransformers,
+      preFrontmatters: [
+        filterKeys(article, [...PAGE_FRONTMATTER_KEYS, ...Object.keys(FRONTMATTER_ALIASES)]),
+      ],
+      execute,
+    });
+    return content;
+  };
+  let { mdast, frontmatter } = await readPage(images);
   // The address the website serves its images from, ending in `/`
   const imagesUrl = frontmatter.settings?.myst_to_ipynb?.images_url;
   if (images === 'site' && !imagesUrl) {
@@ -101,6 +106,8 @@ export async function runIpynbExport(
       { ruleId: RuleId.validFrontmatterExportList },
     );
     images = 'inline';
+    // The page was read with the site's order for `fig.*`; read it again as a plain export does
+    ({ mdast, frontmatter } = await readPage(images));
   }
   if (images === 'site' && !(await isSitePage(session, article.file, projectPath))) {
     addWarningForFile(
@@ -136,8 +143,15 @@ export async function runIpynbExport(
   // With `images: site` the notebook refers to the website's copies, and needs no copy of its own
   ipynbOpts.images = images === 'site' ? 'reference' : images;
   let copies = new Map<string, LocalImageCopy>();
+  let notOnSite: ImageNotOnSite[] = [];
   if (images === 'site') {
-    pointImagesAtWebsite(session, mdast, article.file, path.dirname(output), imagesUrl as string);
+    notOnSite = pointImagesAtWebsite(
+      session,
+      mdast,
+      article.file,
+      path.dirname(output),
+      imagesUrl as string,
+    );
   } else {
     // Every local image points at a copy in `files/`, which is made once the notebook
     // is written, if the notebook still refers to it rather than embedding it
@@ -156,6 +170,7 @@ export async function runIpynbExport(
   const mdOut = writeIpynb(vfile, mdast as any, frontmatter, ipynbOpts);
   logMessagesFromVFile(session, mdOut);
   if (images === 'site') {
+    warnImagesNotOnSite(session, article.file, notOnSite, mdOut.result as string);
     warnOutputImagesNotOnSite(session, article.file, mdast, mdOut.result as string);
   }
   copyReferencedImages(session, article.file, copies, mdOut.result as string);
@@ -333,9 +348,10 @@ export function encodeUrlName(name: string): string {
  * `pointLocalImages` finds them.
  *
  * A site build looks for an image only by its path as written, relative to the same
- * folder, so an image the export finds otherwise has no copy on the website, and is
- * reported: one whose path is percent-encoded on the node (`my%20plot.png`, from
- * Markdown image syntax), or one found in the export folder.
+ * folder, so an image the export finds otherwise has no copy on the website: one whose
+ * path is percent-encoded on the node (`my%20plot.png`, from Markdown image syntax), or
+ * one found in the export folder. These are returned, for `warnImagesNotOnSite` to
+ * report once the notebook is written.
  */
 export function pointImagesAtWebsite(
   session: ISession,
@@ -343,7 +359,8 @@ export function pointImagesAtWebsite(
   sourceFile: string,
   exportFolder: string,
   imagesUrl: string,
-) {
+): ImageNotOnSite[] {
+  const notOnSite: ImageNotOnSite[] = [];
   pointLocalImages(
     session,
     mdast,
@@ -353,23 +370,47 @@ export function pointImagesAtWebsite(
     (image, url, sourceFolder) => {
       // As `saveImageInStaticFolder` looks for it
       const siteFile = path.join(sourceFolder, url);
-      if (fs.existsSync(siteFile)) return;
-      addWarningForFile(
-        session,
-        sourceFile,
-        `The website has no copy of image "${url}": a site build looks for it at ${siteFile}`,
-        'warn',
-        {
-          position: image.position,
-          ruleId: RuleId.ipynbImagesOnSite,
-          note:
-            decodePath(url) !== url
-              ? 'A site build does not decode a percent-encoded path'
-              : undefined,
-        },
-      );
+      if (!fs.existsSync(siteFile)) notOnSite.push({ image, path: url, siteFile });
     },
   );
+  return notOnSite;
+}
+
+/**
+ * An image the website has no copy of: its node, its path as written, and where a site
+ * build looks for it
+ */
+export type ImageNotOnSite = { image: GenericNode; path: string; siteFile: string };
+
+/**
+ * Report each image the website has no copy of (from `pointImagesAtWebsite`) that the
+ * notebook refers to, by the url its node now holds. The notebook leaves some of the
+ * page out, such as a block with `visibility: hide` or `remove`, and an image there is
+ * not reported.
+ */
+export function warnImagesNotOnSite(
+  session: ISession,
+  sourceFile: string,
+  notOnSite: ImageNotOnSite[],
+  notebook: string,
+) {
+  notOnSite.forEach(({ image, path: url, siteFile }) => {
+    if (!notebook.includes(image.url)) return;
+    addWarningForFile(
+      session,
+      sourceFile,
+      `The website has no copy of image "${url}": a site build looks for it at ${siteFile}`,
+      'warn',
+      {
+        position: image.position,
+        ruleId: RuleId.ipynbImagesOnSite,
+        note:
+          decodePath(url) !== url
+            ? 'A site build does not decode a percent-encoded path'
+            : undefined,
+      },
+    );
+  });
 }
 
 /**

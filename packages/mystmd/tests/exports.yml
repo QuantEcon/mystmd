@@ -48,6 +48,10 @@ cases:
         content: outputs/ipynb-images-svg-myst.ipynb
       - path: ipynb-images/_build/exports/svg-site.ipynb
         content: outputs/ipynb-images-svg.ipynb
+      - path: ipynb-images/_build/exports/wildcard.ipynb
+        content: outputs/ipynb-images-wildcard.ipynb
+      - path: ipynb-images/_build/exports/wildcard-site.ipynb
+        content: outputs/ipynb-images-wildcard.ipynb
       - path: ipynb-images/_build/exports/commonmark.ipynb
         content: outputs/ipynb-images-commonmark.ipynb
       - path: ipynb-images/_build/exports/attachment.ipynb
