@@ -33,10 +33,56 @@ export function parseMultiExt(filepath: string) {
   return { ...parsed, ext, name: parsed.base.slice(0, parsed.base.length - ext.length) };
 }
 
+/** The md5 of files' content, by path, modification time and size */
+const contentHashes = new Map<string, string>();
+
+/** The size of the chunks a file is read in to hash it */
+const HASH_CHUNK_SIZE = 1024 * 1024;
+
 /**
- * Copy an existing file to writeFolder and name it based on hashed filename
+ * The md5 of a file's content, as hex.
  *
- * If hashed file already exists, this does nothing
+ * The file is read in chunks, so a large file is never held in memory, and its hash is
+ * remembered for its path, modification time and size, so a file that a build refers to
+ * many times is read once.
+ */
+export function hashFileContent(file: string): string {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const { mtimeMs, size } = fs.fstatSync(fd);
+    const key = `${path.resolve(file)}\0${mtimeMs}\0${size}`;
+    const cached = contentHashes.get(key);
+    if (cached) return cached;
+    const hash = createHash('md5');
+    const buffer = Buffer.alloc(Math.max(1, Math.min(size, HASH_CHUNK_SIZE)));
+    let bytesRead: number;
+    while ((bytesRead = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) {
+      hash.update(buffer.subarray(0, bytesRead));
+    }
+    const digest = hash.digest('hex');
+    contentHashes.set(key, digest);
+    return digest;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/**
+ * The name of a file's copy in a static folder: the start of its name, a hash of its
+ * content and its extension, as in `my-plot-<md5>.png` for `figures/my-plot.png`.
+ *
+ * The name depends only on the file's name and content, so a file keeps its name from one
+ * build and checkout to the next until its content changes.
+ */
+export function hashedFileName(file: string): string {
+  const { name, ext } = parseMultiExt(file);
+  return `${name.slice(0, 20)}-${hashFileContent(file)}${ext}`;
+}
+
+/**
+ * Copy an existing file to writeFolder, named by a hash of its content (`hashedFileName`)
+ *
+ * If the hashed file already exists, this does nothing
  */
 export function hashAndCopyStaticFile(
   session: ISession,
@@ -44,12 +90,20 @@ export function hashAndCopyStaticFile(
   writeFolder: string,
   errorLogFn?: (m: string) => void,
 ) {
-  const { name, ext } = parseMultiExt(file);
-  const fd = fs.openSync(file, 'r');
-  const { mtime, size } = fs.fstatSync(fd);
-  fs.closeSync(fd);
-  const hash = computeHash(`${file}${mtime.toString()}${size.toString()}`);
-  const fileHash = `${name.slice(0, 20)}-${hash}${ext}`;
+  const logError = (message: string) => {
+    if (errorLogFn) {
+      errorLogFn(message);
+    } else {
+      session.log.error(message);
+    }
+  };
+  let fileHash: string;
+  try {
+    fileHash = hashedFileName(file);
+  } catch {
+    logError(`Error reading file ${file}`);
+    return undefined;
+  }
   const destination = path.join(writeFolder, fileHash);
   if (fs.existsSync(destination)) {
     session.log.debug(`Cached file found for: ${file}`);
@@ -59,12 +113,7 @@ export function hashAndCopyStaticFile(
       fs.copyFileSync(file, destination);
       session.log.debug(`File successfully copied: ${file}`);
     } catch {
-      const message = `Error copying file to ${writeFolder}`;
-      if (errorLogFn) {
-        errorLogFn(message);
-      } else {
-        session.log.error(message);
-      }
+      logError(`Error copying file to ${writeFolder}`);
       return undefined;
     }
   }
