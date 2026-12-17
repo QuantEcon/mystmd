@@ -16,6 +16,8 @@ export {
   copyFileMaintainPath,
   copyFileToFolder,
   hashAndCopyStaticFile,
+  hashedFileName,
+  hashFileContent,
   isDirectory,
   writeFileToFolder,
 } from './filesystem.js';

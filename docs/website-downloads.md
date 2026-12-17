@@ -10,7 +10,7 @@ MyST provides three independent mechanisms for bundling files with your site:
   Use this for files that must live at a known location (e.g. a `CNAME` file for a custom domain).
   See [the static files section](#downloads:static-files).
 - **`{download}` role** — an inline role used directly in content to create a download link at the point of use.
-  MyST content-hashes the filename (e.g. `myfile.[HASH].png`) so downstream caches invalidate when the file changes.
+  MyST names the copy by a hash of the file's content (e.g. `myfile-[HASH].png`), so downstream caches invalidate when the file changes, and its URL stays the same from one build to the next while the file doesn't.
   See [the `{download}` role section](#download-role).
 - **`downloads:` frontmatter** — page or project configuration that populates the page's download panel in the site UI (not inline in content).
   Can reference local files, export IDs, or remote URLs.
