@@ -19,3 +19,19 @@ cases:
       settings:
         myst_to_ipynb:
           header: ''
+  - title: a page's own images url, with a slash added
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/other
+    normalized:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/other/
+  - title: a page's images url that is a relative path
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: /build/
+    errors: 1
+    normalized: {}

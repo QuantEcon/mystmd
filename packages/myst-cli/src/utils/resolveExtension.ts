@@ -21,6 +21,18 @@ export enum ImageExtensions {
 }
 
 export const KNOWN_IMAGE_EXTENSIONS = Object.values(ImageExtensions);
+/** The image formats a site build keeps, best first; it converts others to one of them */
+export const WEB_IMAGE_EXTENSIONS = [
+  ImageExtensions.mp4,
+  ImageExtensions.webm,
+  ImageExtensions.avif,
+  ImageExtensions.webp,
+  ImageExtensions.svg,
+  ImageExtensions.gif,
+  ImageExtensions.png,
+  ImageExtensions.jpg,
+  ImageExtensions.jpeg,
+];
 export const KNOWN_VIDEO_EXTENSIONS = ['.mp4', '.mov', '.avi', '.webm'];
 
 export const VALID_FILE_EXTENSIONS = ['.md', '.ipynb', '.tex', '.myst.json'];

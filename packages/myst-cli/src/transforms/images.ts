@@ -424,6 +424,25 @@ export function getConversionFns(imageExt: string, validExts: ImageExtensions[])
 }
 
 /**
+ * The name of the copy that `transformImageFormats` converts an image's copy to, worked
+ * out without converting it: the copy's last extension is replaced by the first of
+ * `imageExtensions` that the image can be converted to. A copy with one of
+ * `imageExtensions`, or one that can't be converted, keeps its name.
+ *
+ * This assumes the conversion succeeds; without the tool it needs (imagemagick, ffmpeg)
+ * the build keeps the unconverted copy. The conversions match the extension exactly, so
+ * an image with an upper-case extension that is not one of `imageExtensions`, such as
+ * `.TIFF`, is not converted.
+ */
+export function convertedImageName(name: string, imageExtensions: ImageExtensions[]): string {
+  const ext = path.extname(name);
+  if (imageExtensions.includes(ext.toLowerCase() as ImageExtensions)) return name;
+  const target = imageExtensions.find((validExt) => conversionFnLookup[ext]?.[validExt]);
+  if (!target) return name;
+  return `${path.parse(name).name}${target}`;
+}
+
+/**
  * Transform to convert all images with known-but-unsupported extensions to supported extensions
  *
  * The `imageExtensions` option is a list of supported extensions, ordered by preference.

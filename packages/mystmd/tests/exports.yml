@@ -11,7 +11,7 @@ cases:
     outputs:
       - path: no-config/_build/index.xml
         content: outputs/basic-md-and-config.xml
-  - title: ipynb export opens with the project's notebook header, from an extended config
+  - title: ipynb export opens with the project's notebook header, from an extended config, and a page that switches it off keeps the project's address for its images
     cwd: ipynb-header
     args: build --ipynb
     outputs:
@@ -29,6 +29,8 @@ cases:
         content: outputs/ipynb-figure-output-inline.ipynb
       - path: ipynb-figure-output/_build/exports/attached.ipynb
         content: outputs/ipynb-figure-output-attached.ipynb
+      - path: ipynb-figure-output/_build/exports/site.ipynb
+        content: outputs/ipynb-figure-output-site.ipynb
       - path: ipynb-figure-output/_build/exports/files/22c5e53a8a26ebc44cfd76374e799818.png
   - title: ipynb export writes local images inline by default, and copies them into ./files/, named by their content, when they are references
     cwd: ipynb-images
@@ -44,6 +46,12 @@ cases:
         content: outputs/ipynb-images-svg.ipynb
       - path: ipynb-images/_build/exports/svg-myst.ipynb
         content: outputs/ipynb-images-svg-myst.ipynb
+      - path: ipynb-images/_build/exports/svg-site.ipynb
+        content: outputs/ipynb-images-svg.ipynb
+      - path: ipynb-images/_build/exports/wildcard.ipynb
+        content: outputs/ipynb-images-wildcard.ipynb
+      - path: ipynb-images/_build/exports/wildcard-site.ipynb
+        content: outputs/ipynb-images-wildcard.ipynb
       - path: ipynb-images/_build/exports/commonmark.ipynb
         content: outputs/ipynb-images-commonmark.ipynb
       - path: ipynb-images/_build/exports/attachment.ipynb
@@ -53,6 +61,16 @@ cases:
       - path: ipynb-images/_build/exports/files/plot-ee76702403cd15dbc71587365494cbe5.png
       - path: ipynb-images/_build/exports/files/my_plot-de8889485b29bf5b442f171df8fcbf4b.png
       - path: ipynb-images/_build/exports/files/root-6c0cf0948e03090bd23e53d44953fbfe.png
+  - title: ipynb export with images site points local images and figures of outputs at the website's copies, named as the site build names them
+    cwd: ipynb-images-site
+    args: build --ipynb
+    outputs:
+      - path: ipynb-images-site/_build/exports/index.ipynb
+        content: outputs/ipynb-images-site-index.ipynb
+      - path: ipynb-images-site/_build/exports/myst.ipynb
+        content: outputs/ipynb-images-site-myst.ipynb
+      - path: ipynb-images-site/_build/exports/encoded.ipynb
+        content: outputs/ipynb-images-site-encoded.ipynb
   - title: Basic tex build
     cwd: basic-tex
     args: build --tex

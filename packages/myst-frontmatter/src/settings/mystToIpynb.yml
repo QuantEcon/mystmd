@@ -75,3 +75,109 @@ cases:
         myst_to_ipynb: a header
     errors: 1
     normalized: {}
+  - title: images url ending in a slash
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/build/
+    normalized:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/build/
+  - title: images url gets a slash added
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/build
+    normalized:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/build/
+  - title: images url of a bare domain gets a slash added
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: http://example.org
+    normalized:
+      settings:
+        myst_to_ipynb:
+          images_url: http://example.org/
+  - title: images url beside a header
+    raw:
+      settings:
+        myst_to_ipynb:
+          header: A header
+          images_url: https://example.org/build/
+    normalized:
+      settings:
+        myst_to_ipynb:
+          header: A header
+          images_url: https://example.org/build/
+  - title: images url that is a relative path
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: build/
+    errors: 1
+    normalized: {}
+  - title: images url that is not http or https
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: ftp://example.org/build/
+    errors: 1
+    normalized: {}
+  - title: images url that is a file url
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: file:///home/me/build/
+    errors: 1
+    normalized: {}
+  - title: images url that is javascript
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: javascript:alert(1)
+    errors: 1
+    normalized: {}
+  - title: images url without its slashes
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: https:example.org/build/
+    errors: 1
+    normalized: {}
+  - title: images url with a query
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/build/?v=1
+    errors: 1
+    normalized: {}
+  - title: images url with a fragment
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/build/#images
+    errors: 1
+    normalized: {}
+  - title: images url that is not a string
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url:
+            - https://example.org/build/
+    errors: 1
+    normalized: {}
+  - title: invalid images url beside a header keeps the header
+    raw:
+      settings:
+        myst_to_ipynb:
+          header: A header
+          images_url: build/
+    errors: 1
+    normalized:
+      settings:
+        myst_to_ipynb:
+          header: A header
