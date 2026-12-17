@@ -78,17 +78,31 @@ upstream_candidates:
       - sha: 939707d4
         local_pr: 232
         title: "ipynb export: `./files/` copies named by content, and copies for images attachment mode can't embed"
-    depends_on: []
+      - sha: 699e8205
+        local_pr: 227
+        title: "ipynb commonmark: write citations as text and equation numbers as \\tag"
+      - sha: 6cceb66f
+        local_pr: 228
+        title: "ipynb commonmark: write a figure of a cell's output as an image of its file"
+      - sha: f9f80aec
+        local_pr: 239
+        title: "ipynb export: CommonMark with images inline by default, and attachments made on the tree"
+      - sha: 77b37c18
+        local_pr: 244
+        title: "ipynb export: images: site, pointing a notebook's images at the website's own copies"
+    depends_on: [per-row-equation-numbering, site-static-files-content-hash]
     upstream:
       issue: null      # the upstream report, if and when one is opened
       pr: null
       branch: null      # set when the upstream/<topic> branch is pushed
       merged_sha: null
     notes: |
-      Self-contained; can ship upstream any time. #64 is a follow-up
-      fixing the attachment-embedding edge cases from the original
-      review (image titles, files/ output-folder resolution, async
-      reads) — cherry-pick it in the same upstream PR.
+      Ships after per-row-equation-numbering and
+      site-static-files-content-hash, or with them (#227 imports
+      buildRowTex, #244 hashedFileName). #64 is a follow-up fixing the
+      attachment-embedding edge cases from the original review (image
+      titles, files/ output-folder resolution, async reads) — cherry-pick
+      it in the same upstream PR.
 
       Cherry-pick caveat: `packages/myst-to-ipynb/package.json` needs
       `myst-spec`, `myst-spec-ext`, `unified` and `@types/js-yaml`
@@ -130,6 +144,35 @@ upstream_candidates:
       directive images that can't be embedded, and `ImageData.name` keeps
       an attachment named after its image file. The review's other
       suggestions are fork issue QuantEcon/mystmd#233.
+
+      699e8205 (#227, by kp992) settles fork issue QuantEcon/mystmd#138. It
+      writes equation numbers with buildRowTex from myst-transforms'
+      mathRows.ts, which per-row-equation-numbering (756a4d5d) adds: that
+      candidate ships first, or with this one. It adds myst-transforms to
+      myst-to-ipynb's dependencies (package.json, bun.lock).
+
+      6cceb66f (#228, by kp992) is for fork issue QuantEcon/mystmd#180. It
+      changes packages/myst-cli/src/build/ipynb (fork-only, with this
+      candidate) and adds the end-to-end case
+      packages/mystmd/tests/ipynb-figure-output.
+
+      f9f80aec (#239) is for fork issue QuantEcon/mystmd#236 and #233's
+      item 1. It replaces attachments.ts with images.ts (embedImages) and
+      also changes upstream's myst-to-md: writeMd takes a tablePipeAlign
+      option (default on, so upstream's output is unchanged), which this
+      candidate's inline mode turns off. Ship that option with it.
+
+      77b37c18 (#244) is for fork issue QuantEcon/mystmd#237. Its
+      images: site names each image as the site build does, with
+      hashedFileName from myst-cli-utils, which
+      site-static-files-content-hash (cc9774d2) adds: that candidate ships
+      first, or with this one. It also changes upstream's own code, which
+      ships with it: convertedImageName in
+      packages/myst-cli/src/transforms/images.ts (so images.ts is not
+      upstream's after this candidate), WEB_IMAGE_EXTENSIONS moved from
+      process/site.ts to utils/resolveExtension.ts, two rule ids in
+      myst-common, and in myst-frontmatter the images_url setting and a
+      key-by-key merge of myst_to_ipynb in fillProjectFrontmatter.
 
   - id: book-mode-with-section-scope
     title: Book-style numbering (with LaTeX-style section scope and counter sharing)
@@ -747,3 +790,35 @@ upstream_candidates:
       51af7ef6 and on upstream main 171a7ff3). Shipped alone, resolve each
       by keeping only the `load` side; shipped after code-cell-alt-width,
       it replays cleanly.
+
+  - id: site-static-files-content-hash
+    title: Name a site build's copied files by a hash of their content
+    type: bug-fix
+    description: |
+      hashAndCopyStaticFile named each copied file by an md5 of its path,
+      modification time and size, so a fresh checkout (as in CI) renamed
+      every file on every deploy. It now names them by an md5 of the
+      content (hashedFileName), read in 1 MiB chunks and remembered per
+      path, modification time and size. A file that can't be read is
+      reported as one that can't be copied, rather than thrown. The
+      {download} docs already said the name was a content hash.
+    status: pending
+    commits:
+      - sha: cc9774d2
+        local_pr: 243
+        title: "site build: name copied files by a hash of their content"
+    depends_on: []
+    upstream:
+      issue: null
+      pr: null
+      branch: null
+      merged_sha: null
+    notes: |
+      Made as the first part of fork issue QuantEcon/mystmd#237 (an
+      enhancement, completed by #244); no fork issue was filed for the
+      defect itself. Self-contained: packages/myst-cli-utils
+      (filesystem.ts, its spec, index.ts), a changeset and
+      docs/website-downloads.md. Cost: each copied file is now read in
+      full once per build. Every site's copies are renamed once when it
+      lands. The myst-to-ipynb candidate's images: site (#244) depends on
+      the new names.

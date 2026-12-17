@@ -52,7 +52,7 @@
 # Doing steps 1–3 in this order means anyone who `cat`s VERSION.yml at tag
 # `qe-v<N+1>` sees a self-consistent file (qe_version matches the tag).
 
-qe_version: qe-v17
+qe_version: qe-v18
 upstream_base: 1.15.0
 upstream_commit: 171a7ff3
 
@@ -245,3 +245,38 @@ merged_features:
     local_pr: 232
     merge_sha: 939707d4
     tag: qe-v17
+
+  - id: 28
+    name: ipynb-commonmark-citations-equations
+    description: 'With markdown: commonmark, the ipynb export writes citations as their rendered text (Ljungqvist & Sargent (2012), or in parentheses for {cite:p}) and a numbered equation''s number as \tag inside its $$ block, not as a (label) after the closing $$, an align or gather as align* or gather* with a \tag on each numbered row, and {eq} references as the number''s text, (1) or (1a)'
+    local_pr: 227
+    merge_sha: 699e8205
+    tag: qe-v18
+
+  - id: 29
+    name: ipynb-commonmark-figure-output
+    description: 'With markdown: commonmark, a {figure} of a notebook cell''s output is written as an image of the file the export wrote for that output (PNG, then JPEG, GIF, SVG; one image for each output), with the caption without its number as alt text and the caption in italics below, and a figure with no image output as its caption alone; it was ![Figure 1:...]() with no URL'
+    local_pr: 228
+    merge_sha: 6cceb66f
+    tag: qe-v18
+
+  - id: 30
+    name: ipynb-inline-images-default
+    description: 'A format: ipynb export now defaults to markdown: commonmark and the new images: inline, each option on its own (one that sets only images: attachment is now CommonMark; one that sets only markdown: myst gets inline images): each local image a data: URL in its cell (an SVG in CommonMark an HTML <img>), and CommonMark drops (label)= targets, so links to them lead nowhere; inline images and attachments are made on each cell''s tree rather than by a regular expression over the written Markdown; footnote labels survive CommonMark; writeMd takes tablePipeAlign, which inline mode turns off; an unknown markdown or images value is reported. markdown: myst with images: reference gives the old output'
+    local_pr: 239
+    merge_sha: f9f80aec
+    tag: qe-v18
+
+  - id: 31
+    name: site-static-files-content-hash
+    description: 'A site build names each file it copies (images, downloads, page sources, logos, widget assets, template files), as do the LaTeX, Typst, JATS and Markdown exports for their files/ copies, by an md5 of its content (hashedFileName in myst-cli-utils), not of its path, modification time and size, so a fresh checkout no longer renames every file on each deploy; every copy is renamed once, and each copied file is read in full once per build'
+    local_pr: 243
+    merge_sha: cc9774d2
+    tag: qe-v18
+
+  - id: 32
+    name: ipynb-images-site
+    description: 'images: site points each local image of an exported notebook, in both Markdown modes, at the copy the project website serves, at settings.myst_to_ipynb.images_url followed by the name the site build gives it, and myst_to_ipynb settings now combine key by key (a page, an extends: file); an image written as fig.* is found as the site finds it; a page not on the site (rule ipynb-page-on-site) and an image the notebook shows that the site build will not find (rule ipynb-images-on-site) are reported; without images_url it is an error and the images are written inline'
+    local_pr: 244
+    merge_sha: 77b37c18
+    tag: qe-v18
