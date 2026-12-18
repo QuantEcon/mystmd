@@ -406,7 +406,7 @@ export function selectPageReferenceStates(
  * section transitions (so the first appendix renders "A" rather than
  * continuing the chapter sequence).
  */
-function computeSectionMetadata(
+export function computeSectionMetadata(
   pages: (LocalProjectPage | LocalProjectFolder | { file: string })[],
 ): Map<string, { section?: BookSection; firstInSection: boolean }> {
   const out = new Map<string, { section?: BookSection; firstInSection: boolean }>();

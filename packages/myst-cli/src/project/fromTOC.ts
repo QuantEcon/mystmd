@@ -49,6 +49,26 @@ function formatPartTitle(
   return `${heading} — ${rawTitle}`;
 }
 
+/**
+ * The level of the title-only entry for a `section: appendices` group: one
+ * above the level its pages land at, so that the navigation and breadcrumb
+ * hold the pages under it while the pages keep their own levels (which set
+ * their heading offset, and so their numbering).
+ *
+ * Returns undefined when that level would not sit below the group's parent
+ * entry (an appendices group inside a part, say); the group then shows no
+ * title, as before.
+ */
+function appendicesHeadingLevel(
+  level: PageLevels,
+  parentLevel?: PageLevels,
+): PageLevels | undefined {
+  const pageLevel = level < 0 ? 0 : level;
+  const headingLevel = (pageLevel - 1) as PageLevels;
+  if (parentLevel !== undefined && headingLevel <= parentLevel) return undefined;
+  return headingLevel;
+}
+
 export const DEFAULT_INDEX_FILENAMES = ['index', 'readme', 'main'];
 const DEFAULT_INDEX_WITH_EXT = ['.md', '.ipynb', '.myst.json']
   .map((ext) => DEFAULT_INDEX_FILENAMES.map((file) => `${file}${ext}`))
@@ -187,6 +207,7 @@ function pagesFromEntries(
   opts?: SlugOptions,
   inheritedSection?: BookSection,
   partCounter: PartCounter = { count: 0 },
+  parentLevel?: PageLevels,
 ): (LocalProjectFolder | LocalProjectPage)[] {
   const configFile = selectors.selectLocalConfigFile(session.store.getState(), path);
   const projectConfig = selectors.selectLocalProjectConfig(session.store.getState(), path);
@@ -196,6 +217,12 @@ function pagesFromEntries(
   const partsLabel = numbering?.parts?.label ?? 'Part %s';
   for (const entry of entries) {
     let entryLevel = level;
+    // Set only for an appendices group with a heading: the heading's level,
+    // and the level its children start at.
+    let headingLevel: PageLevels | undefined;
+    let childLevel: PageLevels | undefined;
+    // Set for a group that emits no entry of its own.
+    let isWrapper = false;
     // A subtree with `section:` tags its descendants; siblings without it
     // keep the inherited value (so a top-level "Appendices" subtree wraps
     // every descendant page even if intermediate parents omit `section:`).
@@ -236,15 +263,24 @@ function pagesFromEntries(
         open_in_same_tab: entry.open_in_same_tab,
       });
     } else {
-      // ParentEntry. Three cases:
+      // ParentEntry. Four cases:
       //  (a) section: 'parts' — structural divider. Emit a folder at
       //      part-level (-1) with a formatted title ("Part I — Title")
       //      and tag it section: 'parts'. Children bump to next level.
-      //  (b) other section tags — logical wrapper. No folder emitted,
-      //      no level bump. Without this, "Appendices" would behave
-      //      like a part header.
-      //  (c) no section tag — pre-existing folder behaviour (may be a
+      //  (b) section: 'appendices' — emit a title-only folder one level
+      //      above the group's pages (see appendicesHeadingLevel), so the
+      //      sidebar and breadcrumb show the appendices as their own
+      //      group rather than under the preceding part. The pages keep
+      //      the level they would have had without it.
+      //  (c) other section tags, and an appendices group with no room
+      //      for a heading — logical wrapper. No folder emitted, no
+      //      level bump. Without this, "Front matter" would behave like
+      //      a part header.
+      //  (d) no section tag — pre-existing folder behaviour (may be a
       //      conventional part at level -1).
+      if (entry.section === 'appendices') {
+        headingLevel = appendicesHeadingLevel(level, parentLevel);
+      }
       if (entry.section === 'parts') {
         entryLevel = level < -1 ? -1 : level;
         partCounter.count += 1;
@@ -256,9 +292,17 @@ function pagesFromEntries(
           title,
           section: 'parts',
         });
+      } else if (headingLevel !== undefined) {
+        pages.push({
+          level: headingLevel,
+          title: entry.title,
+          section: 'appendices',
+        });
+        childLevel = nextLevel(headingLevel);
       } else if (entry.section) {
         // childSection is already entry.section (set above); fall through
         // to recurse with the same level.
+        isWrapper = true;
       } else {
         // Parent Entry - may be a "part" with level -1
         entryLevel = level < -1 ? -1 : level;
@@ -274,7 +318,8 @@ function pagesFromEntries(
     if (parentEntry.children) {
       // A *logical* section-only ParentEntry (no `file:`) keeps its
       // children at the same level — that's the "logical wrapper" intent
-      // for chapters/appendices/frontmatter/backmatter.
+      // for chapters/frontmatter/backmatter (and appendices with no room
+      // for a heading).
       //
       // A `section: parts` ParentEntry is structural (a real divider with
       // children at next level), so it does NOT count as a logical wrapper.
@@ -282,6 +327,9 @@ function pagesFromEntries(
       // A section-tagged FileEntry with children is still a structural
       // parent, so its children move to the next level (e.g. ch1.md's
       // sub-page becomes heading_2).
+      //
+      // An appendices group with a heading has set childLevel: one level
+      // below its heading.
       const entrySection = (entry as { section?: BookSection }).section;
       const isLogicalSectionGroup = !isFile(entry) && entrySection && entrySection !== 'parts';
       pagesFromEntries(
@@ -289,11 +337,14 @@ function pagesFromEntries(
         path,
         parentEntry.children as EntryWithoutPattern[],
         pages,
-        isLogicalSectionGroup ? entryLevel : nextLevel(entryLevel),
+        childLevel ?? (isLogicalSectionGroup ? entryLevel : nextLevel(entryLevel)),
         pageSlugs,
         opts,
         childSection,
         partCounter,
+        // The closest entry above the children in the page list: this
+        // entry, or for a wrapper, the entry above it.
+        isWrapper ? parentLevel : (headingLevel ?? entryLevel),
       );
     }
   }
