@@ -241,7 +241,8 @@ function pagesFromEntries(
       //      part-level (-1) with a formatted title ("Part I — Title")
       //      and tag it section: 'parts'. Children bump to next level.
       //  (b) section: 'appendices' at part level (-1: the top level of a
-      //      book with parts), not already inside an appendices group —
+      //      book with parts, or of a tex/pdf export with `top_level:
+      //      parts`), not already inside an appendices group —
       //      emit a title-only folder at -1, beside the part dividers, so
       //      the sidebar and breadcrumb show the appendices as their own
       //      group rather than under the last part. It is a logical
