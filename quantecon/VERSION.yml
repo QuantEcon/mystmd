@@ -52,7 +52,7 @@
 # Doing steps 1–3 in this order means anyone who `cat`s VERSION.yml at tag
 # `qe-v<N+1>` sees a self-consistent file (qe_version matches the tag).
 
-qe_version: qe-v18
+qe_version: qe-v19
 upstream_base: 1.15.0
 upstream_commit: 171a7ff3
 
@@ -280,3 +280,10 @@ merged_features:
     local_pr: 244
     merge_sha: 77b37c18
     tag: qe-v18
+
+  - id: 33
+    name: book-parts-appendices-heading
+    description: 'In a book with parts, a section: appendices group at part level (the top level of the toc, or inside a frontmatter, chapters or backmatter group there) adds a title-only entry at level -1, with the group''s title and section: appendices, to the page list, so the site''s sidebar and breadcrumb list the appendix pages under that title (book-dp2''s "Appendices") and not under the last part (#67), and a whole-project LaTeX export gets a \part with it; nothing under the group changes level, so the pages keep their heading offset and A/B numbering; chapter-level pages that follow the group outside any part or titled group (a backmatter wrapper''s pages) are now listed under it; books without parts are unchanged, except that a tex/pdf export with top_level: parts gives their appendices a \part too'
+    local_pr: 249
+    merge_sha: f4b53732
+    tag: qe-v19

@@ -267,7 +267,10 @@ upstream_candidates:
     description: |
       `section: parts` ParentEntry: emits a Roman-numbered divider folder
       ("Part I — Theory") and wraps chapter groups. Chapter counter
-      continues across part boundaries (LaTeX `book` default).
+      continues across part boundaries (LaTeX `book` default). A
+      `section: appendices` group at part level gets a title-only divider
+      beside the parts, so the appendices are not listed under the last
+      part.
     status: pending
     commits:
       - sha: 5edc040d
@@ -276,6 +279,9 @@ upstream_candidates:
       - sha: 5e9d6496
         local_pr: 172
         title: "Docs: the fork's features as on main, and a page for `myst upgrade` (docs only)"
+      - sha: f4b53732
+        local_pr: 249
+        title: "Book sections: in a book with parts, an appendices group gets its own heading in the navigation"
     depends_on:
       - book-mode-with-section-scope
     upstream:
@@ -295,6 +301,18 @@ upstream_candidates:
       (quantecon/, CONTRIBUTING.md), so do NOT cherry-pick it: port only
       those files, or their sections for this feature, on the upstream
       branch.
+
+      f4b53732 (#249) is for fork issue QuantEcon/mystmd#67. It emits the
+      appendices divider in `pagesFromEntries` only at level -1, which
+      exists only in a book with parts (or a tex/pdf export with
+      `top_level: parts`), so it belongs here rather than in book-mode;
+      the lines it changes in fromTOC.ts, fromTOC.parts.spec.ts and the
+      `BookSection` comment in myst-toc's types.ts are 5edc040d's. Its
+      one change to book-mode's code is exporting
+      `computeSectionMetadata` in `process/site.ts`, for the new test.
+      Its docs edit is to the paragraph 5e9d6496 wrote, so port it with
+      that paragraph. It carries a changeset
+      (`.changeset/appendices-nav-heading.md`).
 
   - id: fancy-lists
     title: Pandoc-style fancy ordered lists
