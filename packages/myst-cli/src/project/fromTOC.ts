@@ -236,14 +236,24 @@ function pagesFromEntries(
         open_in_same_tab: entry.open_in_same_tab,
       });
     } else {
-      // ParentEntry. Three cases:
+      // ParentEntry. Four cases:
       //  (a) section: 'parts' — structural divider. Emit a folder at
       //      part-level (-1) with a formatted title ("Part I — Title")
       //      and tag it section: 'parts'. Children bump to next level.
-      //  (b) other section tags — logical wrapper. No folder emitted,
-      //      no level bump. Without this, "Appendices" would behave
+      //  (b) section: 'appendices' at part level (-1: the top level of a
+      //      book with parts, or of a tex/pdf export with `top_level:
+      //      parts`), not already inside an appendices group —
+      //      emit a title-only folder at -1, beside the part dividers, so
+      //      the sidebar and breadcrumb show the appendices as their own
+      //      group rather than under the last part. It is a logical
+      //      wrapper otherwise: the children keep the level they would
+      //      have without the folder, which sets their heading offset
+      //      and numbering. Elsewhere there is no level free above the
+      //      pages for a heading, so the group is a wrapper as in (c).
+      //  (c) other section tags — logical wrapper. No folder emitted,
+      //      no level bump. Without this, "Front matter" would behave
       //      like a part header.
-      //  (c) no section tag — pre-existing folder behaviour (may be a
+      //  (d) no section tag — pre-existing folder behaviour (may be a
       //      conventional part at level -1).
       if (entry.section === 'parts') {
         entryLevel = level < -1 ? -1 : level;
@@ -255,6 +265,12 @@ function pagesFromEntries(
           level: entryLevel,
           title,
           section: 'parts',
+        });
+      } else if (entry.section === 'appendices' && level < 0 && inheritedSection !== 'appendices') {
+        pages.push({
+          level: entryLevel,
+          title: entry.title,
+          section: 'appendices',
         });
       } else if (entry.section) {
         // childSection is already entry.section (set above); fall through
@@ -274,7 +290,8 @@ function pagesFromEntries(
     if (parentEntry.children) {
       // A *logical* section-only ParentEntry (no `file:`) keeps its
       // children at the same level — that's the "logical wrapper" intent
-      // for chapters/appendices/frontmatter/backmatter.
+      // for chapters/appendices/frontmatter/backmatter. (An appendices
+      // group's folder from case (b) doesn't change that.)
       //
       // A `section: parts` ParentEntry is structural (a real divider with
       // children at next level), so it does NOT count as a logical wrapper.

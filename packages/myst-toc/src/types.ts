@@ -6,7 +6,9 @@
  *
  * `parts` is structural — it emits a divider with a Roman-numbered title
  * ("Part I — General Theory") and its children default to `section: chapters`.
- * The other sections are logical wrappers (no divider, same level).
+ * The other sections are logical wrappers (no divider, same level), except
+ * that a top-level `appendices` group in a book with parts also emits a
+ * title-only divider beside the parts; its children keep their level.
  */
 export type BookSection = 'frontmatter' | 'parts' | 'chapters' | 'appendices' | 'backmatter';
 
