@@ -182,18 +182,20 @@ describe('projectFromTOC: section parts', () => {
     expect(meta.size).toBe(8);
   });
 
-  it('appendices without parts: heading at level 0, pages keep level 1', () => {
-    memfs.vol.fromJSON({ 'index.md': '', 'ch1.md': '', 'app-a.md': '' });
+  it('appendices without parts: no heading, the pages sit beside the chapters as before', () => {
+    memfs.vol.fromJSON({ 'index.md': '', 'ch1.md': '', 'app-a.md': '', 'license.md': '' });
     primeProjectConfig('.', { numbering: { book: { enabled: true } } });
     const proj = projectFromTOC(session, '.', [
       { file: 'index' },
       { title: 'Chapters', section: 'chapters', children: [{ file: 'ch1' }] },
       { title: 'Appendices', section: 'appendices', children: [{ file: 'app-a' }] },
+      { title: 'Back Matter', children: [{ file: 'license' }] },
     ]);
     expect(simplifyPages(proj.pages)).toEqual([
       { file: 'ch1.md', slug: 'ch1', level: 1, section: 'chapters' },
-      { level: 0, section: 'appendices', title: 'Appendices' },
       { file: 'app-a.md', slug: 'app-a', level: 1, section: 'appendices' },
+      { level: 1, title: 'Back Matter' },
+      { file: 'license.md', slug: 'license', level: 2 },
     ]);
   });
 
@@ -235,6 +237,58 @@ describe('projectFromTOC: section parts', () => {
       { file: 'ch1.md', slug: 'ch1', level: 0, section: 'chapters' },
       { level: -1, section: 'appendices', title: 'Appendices' },
       { file: 'app-a.md', slug: 'app-a', level: 0, section: 'appendices' },
+    ]);
+  });
+
+  it('the appendices heading moves no entry under it: a sub-group and a link keep their level', () => {
+    memfs.vol.fromJSON({ 'index.md': '', 'ch1.md': '', 'app-a.md': '', 'app-b.md': '' });
+    primeProjectConfig('.', { numbering: { book: { enabled: true } } });
+    const proj = projectFromTOC(session, '.', [
+      { file: 'index' },
+      { title: 'Theory', section: 'parts', children: [{ file: 'ch1' }] },
+      {
+        title: 'Appendices',
+        section: 'appendices',
+        children: [
+          { file: 'app-a' },
+          { title: 'Proofs', children: [{ file: 'app-b' }] },
+          { title: 'Data', url: 'https://example.org/data' },
+        ],
+      },
+    ]);
+    // Without the heading these are the same entries at the same levels.
+    expect(simplifyPages(proj.pages)).toEqual([
+      { level: -1, section: 'parts', title: 'Part I — Theory' },
+      { file: 'ch1.md', slug: 'ch1', level: 0, section: 'chapters' },
+      { level: -1, section: 'appendices', title: 'Appendices' },
+      { file: 'app-a.md', slug: 'app-a', level: 0, section: 'appendices' },
+      { level: -1, title: 'Proofs' },
+      { file: 'app-b.md', slug: 'app-b', level: 0, section: 'appendices' },
+      { level: -1, title: 'Data', url: 'https://example.org/data' },
+    ]);
+  });
+
+  it('appendices nested in appendices get one heading', () => {
+    memfs.vol.fromJSON({ 'index.md': '', 'ch1.md': '', 'app-a.md': '', 'app-b.md': '' });
+    primeProjectConfig('.', { numbering: { book: { enabled: true } } });
+    const proj = projectFromTOC(session, '.', [
+      { file: 'index' },
+      { title: 'Theory', section: 'parts', children: [{ file: 'ch1' }] },
+      {
+        title: 'Appendices',
+        section: 'appendices',
+        children: [
+          { file: 'app-a' },
+          { title: 'More', section: 'appendices', children: [{ file: 'app-b' }] },
+        ],
+      },
+    ]);
+    expect(simplifyPages(proj.pages)).toEqual([
+      { level: -1, section: 'parts', title: 'Part I — Theory' },
+      { file: 'ch1.md', slug: 'ch1', level: 0, section: 'chapters' },
+      { level: -1, section: 'appendices', title: 'Appendices' },
+      { file: 'app-a.md', slug: 'app-a', level: 0, section: 'appendices' },
+      { file: 'app-b.md', slug: 'app-b', level: 0, section: 'appendices' },
     ]);
   });
 

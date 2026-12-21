@@ -2,4 +2,4 @@
 "myst-cli": patch
 ---
 
-Book sections: a `section: appendices` group in the table of contents now adds a title-only entry one level above its pages, so the site's navigation and breadcrumb show the appendices as their own group instead of under the last part. The appendix pages keep their levels, and so their numbering.
+Book sections: in a book with parts, a `section: appendices` group at the top level of the table of contents (or inside a front matter, chapters or back matter group there) now adds a title-only entry at part level, so the site's navigation and breadcrumb show the appendices as their own group instead of under the last part. Nothing under it changes level, so the appendix pages keep their heading levels and numbering. Books without parts are unchanged.
