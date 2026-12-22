@@ -421,8 +421,18 @@ upstream_candidates:
       branch: null
       merged_sha: null
     notes: |
-      Self-contained; myst-ext-proof was byte-identical to upstream/main
-      before this commit, so the cherry-pick is clean. Mild behavior
+      Self-contained. Upstream's `proof:kind` spelling (403caed6, already
+      in the fork) changed the same paragraph of
+      docs/proofs-and-theorems.md and the same place in
+      packages/myst-ext-proof/tests/proof.spec.ts, so the cherry-pick
+      onto upstream/main (171a7ff3) conflicts once in each. src/proof.ts
+      merges without a conflict but isn't right: 75e07a9a predates the
+      `proof:proof` spelling and would leave it numbered. The sync merge
+      1b700f35 corrected that in the fork, so take main's src/proof.ts
+      and tests/proof.spec.ts (they differ from upstream's only by this
+      feature) and the opening paragraph of main's
+      docs/proofs-and-theorems.md, and name `proof:proof` in the
+      changeset too. Mild behavior
       change for any upstream user who relied on numbered bare proofs —
       call out the `enumerated: true` opt-in in the upstream PR.
 
@@ -533,13 +543,16 @@ upstream_candidates:
       inline-attribute mechanism rather than inventing fork syntax,
       uses pandoc's own heading-attribute notation (so pandoc- and
       LaTeX-converted content arrives already carrying the marker),
-      and touches no fork-modified code paths — enumerate.ts is
-      untouched, so the cherry-pick onto upstream/main should be
-      clean. Fork context in QuantEcon/mystmd#68 and the #88 survey
-      (24 wrongly-numbered starred headings in the Deep Learning
-      book); downstream adoption tracked at
-      QuantEcon/claude-latex-to-myst#160, which needs a qe-v10 tag
-      cut over this feature first.
+      and leaves enumerate.ts untouched. The cherry-pick onto
+      upstream/main (171a7ff3) conflicts in packages/myst-parser/src:
+      once in fromMarkdown.ts and three times in myst.ts, where this
+      candidate's lines sit next to fancy-lists'. Keep the
+      headingAttributes lines and drop the fancyLists ones, unless
+      fancy-lists has gone upstream first. Fork context in
+      QuantEcon/mystmd#68 and the #88 survey (24 wrongly-numbered
+      starred headings in the Deep Learning book); in the fork's tags
+      since qe-v10, and the downstream issue,
+      QuantEcon/claude-latex-to-myst#160, closed on 2026-08-15.
 
       5e9d6496 (#172) documents heading attributes in docs/typography.md
       and docs/cross-references.md. The same squash documents other
