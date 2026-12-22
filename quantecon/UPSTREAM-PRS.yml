@@ -425,9 +425,14 @@ upstream_candidates:
       in the fork) changed the same paragraph of
       docs/proofs-and-theorems.md and the same place in
       packages/myst-ext-proof/tests/proof.spec.ts, so the cherry-pick
-      onto upstream/main (171a7ff3) conflicts once in each; src/proof.ts
-      merges by itself. Keep both sides' tests, and in the docs keep
-      upstream's wording and add the bare-proof exception. Mild behavior
+      onto upstream/main (171a7ff3) conflicts once in each. src/proof.ts
+      merges without a conflict but isn't right: 75e07a9a predates the
+      `proof:proof` spelling and would leave it numbered. The sync merge
+      1b700f35 corrected that in the fork, so take main's src/proof.ts
+      and tests/proof.spec.ts (they differ from upstream's only by this
+      feature) and the opening paragraph of main's
+      docs/proofs-and-theorems.md, and name `proof:proof` in the
+      changeset too. Mild behavior
       change for any upstream user who relied on numbered bare proofs —
       call out the `enumerated: true` opt-in in the upstream PR.
 
