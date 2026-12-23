@@ -287,3 +287,10 @@ merged_features:
     local_pr: 249
     merge_sha: f4b53732
     tag: qe-v19
+
+  - id: 34
+    name: code-caption-roles
+    description: 'A role in the caption of a code-block, code-cell or literalinclude, in the title of a csv-table, or in a parsed argument or option of a plugin directive with a string body is now run, so {numref}, {ref} and {eq} there give the reference''s text and not the bare label (#252); an unknown role there now raises an error, which a --strict site build counts in a file brought in with {include} but not on the page itself (#95, #101); a role in a cell''s #| caption: no longer leaves a mystRole node in the page'
+    local_pr: 253
+    merge_sha: 2f975c7d
+    tag: null
