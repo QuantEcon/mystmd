@@ -864,3 +864,37 @@ upstream_candidates:
       full once per build. Every site's copies are renamed once when it
       lands. The myst-to-ipynb candidate's images: site (#244) depends on
       the new names.
+
+  - id: code-caption-roles
+    title: Run roles in code captions and csv-table titles
+    type: bug-fix
+    description: |
+      A directive with a string body marked every role below it as
+      processed, including those in a parsed argument or option, so a
+      {numref}, {ref} or {eq} in the caption of a code-block or in the
+      title of a csv-table printed its bare label, with no warning. Only
+      the body is marked now. applyRoles also searches the captions that
+      a code-cell and a literalinclude keep outside the tree's children,
+      and blockToFigureTransform lifts the roles of the caption it moves
+      into the figure.
+    status: pending
+    commits:
+      - sha: 2f975c7d
+        local_pr: 253
+        title: "Run roles in code captions and csv-table titles"
+    depends_on: []
+    upstream:
+      issue: null
+      pr: null
+      branch: null
+      merged_sha: null
+    notes: |
+      Settles the defect described in fork issue QuantEcon/mystmd#252.
+      The marking came with upstream's fix for jupyter-book/mystmd#2530
+      (directives in a string body raised errors), and bodies are still
+      marked, so that fix stands. Self-contained: directives.ts and
+      roles.ts in packages/myst-parser, blocks.ts in
+      packages/myst-transforms, their tests and a changeset.
+
+      Cherry-picks cleanly onto upstream main 171a7ff3 on its own, and the
+      myst-parser and myst-transforms tests pass there.
