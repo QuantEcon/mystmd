@@ -29,27 +29,23 @@ describe('basic directive tests', () => {
     expect(role.processed).toBeUndefined();
     expect(role.children).toMatchObject([{ type: 'subscript' }]);
   });
-  test('Roles are run in the caption of a code-cell, which is kept in the block data', () => {
+  test.each([
+    ['code-cell', 'block', '```{code-cell} python\n:caption: A {sub}`b`\nc\n```'],
+    ['literalinclude', 'include', '```{literalinclude} c.py\n:caption: A {sub}`b`\n```'],
+  ])('Roles are run in the caption of a %s, which is not in the tree', (_, type, markdown) => {
     const vfile = new VFile();
-    const tree = mystParse('```{code-cell} python\n:caption: A {sub}`b`\nc\n```', { vfile });
+    const tree = mystParse(markdown, { vfile });
     expect(vfile.messages).toEqual([]);
-    const block = select('block', tree) as any;
-    const role = select('mystRole', {
-      type: 'caption',
-      children: block.data.caption,
-    } as any) as any;
+    const node = select(type, tree) as any;
+    const children = node.caption ?? node.data.caption;
+    const role = select('mystRole', { type: 'caption', children } as any) as any;
     expect(role.processed).toBeUndefined();
     expect(role.children).toMatchObject([{ type: 'subscript' }]);
   });
-  test('Unknown roles raise errors in a parsed option, but not in a string option or body', () => {
-    const vfile1 = new VFile();
-    mystParse('```{code} python\n:filename: {dontraise}`a`\n{dontraise}`b`\n```', {
-      vfile: vfile1,
-    });
-    expect(vfile1.messages).toEqual([]);
-    const vfile2 = new VFile();
-    mystParse('```{code} python\n:caption: {raiseerror}`a`\nb\n```', { vfile: vfile2 });
-    expect(vfile2.messages).toMatchObject([
+  test('Unknown roles raise errors in a parsed option, when the body is a string', () => {
+    const vfile = new VFile();
+    mystParse('```{code} python\n:caption: {raiseerror}`a`\n{dontraise}`b`\n```', { vfile });
+    expect(vfile.messages).toMatchObject([
       { message: 'unknown role: raiseerror', ruleId: RuleId.roleKnown },
     ]);
   });

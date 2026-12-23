@@ -1,12 +1,11 @@
 import type {
-  ArgDefinition,
   GenericNode,
   DirectiveData,
   DirectiveSpec,
   DirectiveContext,
   GenericParent,
 } from 'myst-common';
-import { ParseTypesEnum, RuleId, fileError, fileWarn } from 'myst-common';
+import { RuleId, fileError, fileWarn } from 'myst-common';
 import { selectAll } from 'unist-util-select';
 import type { VFile } from 'vfile';
 import { contentFromNode, markChildrenAsProcessed } from './utils.js';
@@ -17,20 +16,6 @@ type MystDirectiveNode = GenericNode & {
   name: string;
   processed?: false;
 };
-
-/** Is this child of a directive an argument or option that the directive's spec has as myst? */
-function isParsedArgOrOption(child: GenericNode, spec: DirectiveSpec): boolean {
-  let type: ArgDefinition['type'] | undefined;
-  if (child.type === 'mystDirectiveArg') {
-    type = spec.arg?.type;
-  } else if (child.type === 'mystOption') {
-    type = Object.entries(spec.options ?? {}).find(
-      ([name, option]) => name === child.name || option.alias?.includes(child.name as string),
-    )?.[1].type;
-  }
-  return type === 'myst' || type === ParseTypesEnum.parsed;
-}
-
 /**
  * Apply directive `run()` methods to build directive ASTs.
  *
@@ -68,14 +53,12 @@ export function applyDirectives(
     const { name } = node;
     const spec = specLookup[name];
     if (spec && spec.body && spec.body.type !== 'myst') {
-      // Do not process the children of the directive that is not a myst block
+      // Do not process the body of the directive that is not a myst block
       // Doing so would raise errors (for example, if the parent directive is a code block)
       // See https://github.com/jupyter-book/mystmd/issues/2530
-      // The argument and options that are themselves myst (such as a caption) are still processed
-      markChildrenAsProcessed({
-        ...node,
-        children: node.children?.filter((child) => !isParsedArgOrOption(child, spec)),
-      });
+      // The argument and options may still be myst (for example, the caption of a code block)
+      const body = node.children?.find((child) => child.type === 'mystDirectiveBody');
+      if (body) markChildrenAsProcessed(body);
     }
     // Re-check if the directive has been processed
     if (node.processed !== false) return;
