@@ -389,4 +389,33 @@ describe('Test blockToFigureTransform', () => {
       ]),
     );
   });
+  test.each([
+    ['parsed', (caption: any[]) => ({ data: { caption }, parser: undefined })],
+    [
+      'string',
+      (caption: any[]) => ({
+        data: { caption: 'A {sub}`b`' },
+        parser: () => u('root', caption) as any,
+      }),
+    ],
+  ])('roles are lifted out of a %s caption', async (_, setup) => {
+    const { data, parser } = setup([
+      u('paragraph', [
+        u('text', 'A '),
+        u('mystRole', { name: 'sub' }, [u('subscript', [u('text', 'b')])]),
+      ]),
+    ]);
+    const mdast = u('root', [u('block', { data }, [u('code', 'c')])]) as any;
+    blockToFigureTransform(mdast, { parser });
+    expect(mdast).toEqual(
+      u('root', [
+        u('block', { data: {} }, [
+          u('container', { kind: 'figure', label: undefined, identifier: undefined }, [
+            u('paragraph', [u('text', 'A '), u('subscript', [u('text', 'b')])]),
+            u('code', 'c'),
+          ]),
+        ]),
+      ]),
+    );
+  });
 });

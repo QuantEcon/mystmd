@@ -29,7 +29,13 @@ export function applyRoles(tree: GenericParent, specs: RoleSpec[], vfile: VFile)
     });
   });
   // Find all raw role nodes, these will have a `processed` attribute set to `false`
-  const nodes = selectAll('mystRole[processed=false]', tree) as MystRoleNode[];
+  // A code-cell keeps its parsed caption in the block's data, which is not part of the tree
+  const captions = (selectAll('block', tree) as GenericNode[]).flatMap((block) =>
+    Array.isArray(block.data?.caption) ? block.data.caption : [],
+  );
+  const nodes = [tree, { type: 'root', children: captions }].flatMap((root) =>
+    selectAll('mystRole[processed=false]', root),
+  ) as MystRoleNode[];
   nodes.forEach((node) => {
     const { name } = node;
     const spec = specLookup[name];
