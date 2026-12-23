@@ -5,6 +5,7 @@ import { selectAll, select } from 'unist-util-select';
 import type { GenericNode, GenericParent } from 'myst-common';
 import { NotebookCell, RuleId, fileError, normalizeLabel } from 'myst-common';
 import type { Code } from 'myst-spec-ext';
+import { liftMystDirectivesAndRolesTransform } from './liftMystDirectivesAndRoles.js';
 
 function nestBlock(tree: GenericParent): void {
   const start = tree.children.findIndex((child) => (child.type as any) !== 'block');
@@ -136,8 +137,13 @@ export function blockToFigureTransform(
     const caption = block.data?.caption ?? block.data?.['fig-cap'] ?? block.data?.['tbl-cap'];
     if (caption) {
       const kind = block.data?.kind ?? (block.data?.['tbl-cap'] ? 'table' : 'figure');
-      const children = typeof caption === 'string' ? (parser(caption).children ?? []) : caption;
-      children.push(...block.children);
+      const captionRoot: GenericParent = {
+        type: 'root',
+        children: typeof caption === 'string' ? (parser(caption).children ?? []) : caption,
+      };
+      // The caption was not in the tree when the roles in the rest of the page were lifted
+      liftMystDirectivesAndRolesTransform(captionRoot);
+      const children = [...captionRoot.children, ...block.children];
       const container: GenericParent = {
         type: 'container',
         kind,

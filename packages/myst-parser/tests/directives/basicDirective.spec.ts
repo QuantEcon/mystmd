@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { RuleId } from 'myst-common';
 import { mystParse } from '../../src';
+import { select } from 'unist-util-select';
 import { VFile } from 'vfile';
 
 describe('basic directive tests', () => {
@@ -15,6 +16,37 @@ describe('basic directive tests', () => {
         message: 'unknown directive: raiseerror',
         ruleId: RuleId.directiveKnown,
       },
+    ]);
+  });
+  test.each([
+    ['option', '```{code} python\n:caption: A {sub}`b`\nc\n```'],
+    ['argument', ':::{csv-table} A {sub}`b`\nc,d\n:::'],
+  ])('Roles are run in a parsed %s, when the body is a string', (_, markdown) => {
+    const vfile = new VFile();
+    const tree = mystParse(markdown, { vfile });
+    expect(vfile.messages).toEqual([]);
+    const role = select('caption mystRole', tree) as any;
+    expect(role.processed).toBeUndefined();
+    expect(role.children).toMatchObject([{ type: 'subscript' }]);
+  });
+  test.each([
+    ['code-cell', 'block', '```{code-cell} python\n:caption: A {sub}`b`\nc\n```'],
+    ['literalinclude', 'include', '```{literalinclude} c.py\n:caption: A {sub}`b`\n```'],
+  ])('Roles are run in the caption of a %s, which is not in the tree', (_, type, markdown) => {
+    const vfile = new VFile();
+    const tree = mystParse(markdown, { vfile });
+    expect(vfile.messages).toEqual([]);
+    const node = select(type, tree) as any;
+    const children = node.caption ?? node.data.caption;
+    const role = select('mystRole', { type: 'caption', children } as any) as any;
+    expect(role.processed).toBeUndefined();
+    expect(role.children).toMatchObject([{ type: 'subscript' }]);
+  });
+  test('Unknown roles raise errors in a parsed option, when the body is a string', () => {
+    const vfile = new VFile();
+    mystParse('```{code} python\n:caption: {raiseerror}`a`\n{dontraise}`b`\n```', { vfile });
+    expect(vfile.messages).toMatchObject([
+      { message: 'unknown role: raiseerror', ruleId: RuleId.roleKnown },
     ]);
   });
 });

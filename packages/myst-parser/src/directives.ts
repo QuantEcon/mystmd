@@ -53,10 +53,12 @@ export function applyDirectives(
     const { name } = node;
     const spec = specLookup[name];
     if (spec && spec.body && spec.body.type !== 'myst') {
-      // Do not process the children of the directive that is not a myst block
+      // Do not process the body of the directive that is not a myst block
       // Doing so would raise errors (for example, if the parent directive is a code block)
       // See https://github.com/jupyter-book/mystmd/issues/2530
-      markChildrenAsProcessed(node);
+      // The argument and options may still be myst (for example, the caption of a code block)
+      const body = node.children?.find((child) => child.type === 'mystDirectiveBody');
+      if (body) markChildrenAsProcessed(body);
     }
     // Re-check if the directive has been processed
     if (node.processed !== false) return;
