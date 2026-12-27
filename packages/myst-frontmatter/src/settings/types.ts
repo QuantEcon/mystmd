@@ -16,6 +16,11 @@ export type MystToIpynbSettings = {
    * `images: site` writes each image's name after.
    */
   images_url?: string;
+  /**
+   * The address of the website, ending in `/`, which the export writes before a page's
+   * path in a link to another page. Without it, such a link is written as its text.
+   */
+  site_url?: string;
 };
 
 export type ParserSettings = {

@@ -133,6 +133,7 @@ export async function runIpynbExport(
   } finally {
     if (images === 'site') fs.rmSync(imageWriteFolder, { recursive: true, force: true });
   }
+  pointPageLinksAtWebsite(mdast, frontmatter.settings?.myst_to_ipynb?.site_url);
   const vfile = new VFile();
   vfile.path = output;
   // Build ipynb options from export config
@@ -225,6 +226,34 @@ export function imageCopyName(name: string, content: Buffer): string {
       .slice(0, 20) || 'image';
   const hash = createHash('md5').update(content).digest('hex');
   return `${safeStem}-${hash}${safe(ext)}`;
+}
+
+/**
+ * A link to a page of the project holds the page's path on the website, such as `/other`,
+ * which leads nowhere from a notebook. With `siteUrl`, the website's address ending in
+ * `/`, point it at the page there, and a reference into another page too. Without it,
+ * write the link as its text.
+ */
+export function pointPageLinksAtWebsite(node: GenericNode, siteUrl?: string) {
+  if (!node.children) return;
+  node.children = node.children.flatMap((child) => {
+    pointPageLinksAtWebsite(child, siteUrl);
+    if (child.internal && child.url) {
+      if (siteUrl) child.url = `${siteUrl}${child.url.replace(/^\//, '')}`;
+      else if (child.type === 'link') return child.children ?? [];
+      // Such as a card's link
+      else delete child.url;
+    } else if (siteUrl && child.type === 'crossReference' && child.remote && child.url) {
+      // One into another MyST project has its website's address already
+      if (child.remoteBaseUrl) return [child];
+      // Otherwise it becomes a reference into a website, like one `embedTransform` copies
+      child.remoteBaseUrl = siteUrl.slice(0, -1);
+      const anchor = child.html_id ?? child.identifier;
+      // The Markdown writer writes a reference's `urlSource`
+      child.urlSource = `${child.remoteBaseUrl}${child.url}${anchor ? `#${anchor}` : ''}`;
+    }
+    return [child];
+  });
 }
 
 /**

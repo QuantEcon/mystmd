@@ -32,6 +32,16 @@ cases:
       - path: ipynb-figure-output/_build/exports/site.ipynb
         content: outputs/ipynb-figure-output-site.ipynb
       - path: ipynb-figure-output/_build/exports/files/22c5e53a8a26ebc44cfd76374e799818.png
+  - title: ipynb export points links to other pages at the website, or writes them as text without its address
+    cwd: ipynb-page-links
+    args: build --ipynb
+    outputs:
+      - path: ipynb-page-links/_build/exports/index.ipynb
+        content: outputs/ipynb-page-links-index.ipynb
+      - path: ipynb-page-links/_build/exports/website.ipynb
+        content: outputs/ipynb-page-links-website.ipynb
+      - path: ipynb-page-links/_build/exports/myst.ipynb
+        content: outputs/ipynb-page-links-myst.ipynb
   - title: ipynb export writes local images inline by default, and copies them into ./files/, named by their content, when they are references
     cwd: ipynb-images
     args: build --ipynb

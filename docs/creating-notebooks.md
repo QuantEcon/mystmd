@@ -88,6 +88,23 @@ With `markdown: commonmark`, the default, MyST-specific syntax is converted to p
   * Dropped
 ```
 
+(ipynb-links)=
+## Links to other pages
+
+A notebook is read away from the website, where the path of a page such as `/other` leads nowhere. So by default a link to another page of the project, such as `[the other page](./other.md)`, is written as its text.
+
+To keep these links, set the website's address as [`myst_to_ipynb.site_url`](#setting:myst_to_ipynb:site_url):
+
+```{code-block} yaml
+:filename: myst.yml
+project:
+  settings:
+    myst_to_ipynb:
+      site_url: https://example.org/
+```
+
+The link then points at the page on the website, as in `https://example.org/other`, and so does a reference to a label on another page, such as `[a section](./other.md#sec)`.
+
 (ipynb-images)=
 ## Images
 

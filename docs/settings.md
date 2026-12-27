@@ -161,6 +161,18 @@ images_url
 
     A page can set its own address in its frontmatter settings. An invalid address on a page is reported, and the page then uses the project's address, if the project sets one; otherwise its images are written inline.
 
+(setting:myst_to_ipynb:site_url)=
+site_url
+: The address of the project's website, which a notebook export writes before a page's path in a link to another page (see [](#ipynb-links)). It must be an `http` or `https` URL with no query or fragment, and it gets a `/` added if it doesn't end with one.
+
+    ```{code-block} yaml
+    :filename: myst.yml
+    project:
+      settings:
+        myst_to_ipynb:
+          site_url: https://example.org/
+    ```
+
 (setting:error_rules)=
 
 ## Error Rules

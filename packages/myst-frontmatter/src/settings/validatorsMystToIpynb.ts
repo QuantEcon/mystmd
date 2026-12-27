@@ -9,14 +9,14 @@ import {
 } from 'simple-validators';
 import type { MystToIpynbSettings } from './types.js';
 
-export const MYST_TO_IPYNB_SETTINGS = ['header', 'images_url'];
+export const MYST_TO_IPYNB_SETTINGS = ['header', 'images_url', 'site_url'];
 
 /**
- * The address a website serves its images from: an absolute http or https URL with no
- * query or fragment. It is returned ending in `/`, which is added if missing, so that an
- * image's name can be appended to it.
+ * The address of a website, or of the folder it serves its images from: an absolute http
+ * or https URL with no query or fragment. It is returned ending in `/`, which is added if
+ * missing, so that a page's path or an image's name can be appended to it.
  */
-export function validateImagesUrl(input: any, opts: ValidationOptions): string | undefined {
+export function validateWebsiteUrl(input: any, opts: ValidationOptions): string | undefined {
   const value = validateUrl(input, opts)?.trim();
   if (value === undefined) return undefined;
   const { protocol, host } = new URL(value);
@@ -47,8 +47,15 @@ export function validateMystToIpynbSettings(
     if (header !== undefined) output.header = header;
   }
   if (defined(settings.images_url)) {
-    const images_url = validateImagesUrl(settings.images_url, incrementOptions('images_url', opts));
+    const images_url = validateWebsiteUrl(
+      settings.images_url,
+      incrementOptions('images_url', opts),
+    );
     if (images_url) output.images_url = images_url;
+  }
+  if (defined(settings.site_url)) {
+    const site_url = validateWebsiteUrl(settings.site_url, incrementOptions('site_url', opts));
+    if (site_url) output.site_url = site_url;
   }
   if (Object.keys(output).length === 0) return undefined;
   return output;
