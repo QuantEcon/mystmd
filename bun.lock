@@ -728,6 +728,7 @@
         "myst-frontmatter": "^1.13.0",
         "myst-spec": "^0.0.7",
         "myst-spec-ext": "^1.13.0",
+        "myst-transforms": "^1.4.1",
         "unified": "^11.0.5",
         "unist-util-remove": "^4.0.0",
         "unist-util-select": "^5.1.0",

@@ -1,3 +1,4 @@
+import { buildRowTex } from 'myst-transforms';
 import type { Handler, ITexSerializer, SimplifiedMathPlugins } from './types.js';
 import { addIndexEntries } from './utils.js';
 
@@ -71,17 +72,8 @@ export function withRecursiveCommands(
  * per-row semantics that `node.rows` captures).
  */
 function valueWithRowLabels(node: any): string {
-  const rows = node.rows?.rows;
-  if (!rows?.some((row: any) => row.label)) return node.value;
-  const env = `${node.rows.env}${node.rows.starred ? '*' : ''}`;
-  const body = rows
-    .map((row: any, index: number) => {
-      const tex = row.label ? `${row.tex} \\label{${row.label}}` : row.tex;
-      const sep = index < rows.length - 1 ? ` ${row.sep ?? '\\\\'}` : '';
-      return `${tex}${sep}`;
-    })
-    .join('\n');
-  return `\\begin{${env}}${node.rows.envArg ?? ''}\n${body}\n\\end{${env}}`;
+  if (!node.rows?.rows?.some((row: any) => row.label)) return node.value;
+  return buildRowTex(node.rows, { injectLabels: true });
 }
 
 const math: Handler = (node, state) => {

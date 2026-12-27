@@ -34,13 +34,31 @@ function readBraceGroup(source: string, index: number): string | undefined {
   return undefined;
 }
 
+/**
+ * Blank out a TeX source's `%` comments, leaving every other character where it is.
+ * The `%` of `\%`, or inside a URL or `\verb`, does not start a comment.
+ */
+function maskComments(tex: string): string {
+  return tex.replace(
+    /\\(?:url|href)\s*\{[^{}]*\}|\\verb\*?([^a-zA-Z*\s])[^\n]*?\1|\\[\s\S]|%[^\n]*/g,
+    (match) => (match.startsWith('%') ? ' '.repeat(match.length) : match),
+  );
+}
+
+/** Whether anything appended to a TeX source would be part of a comment */
+function endsInComment(tex: string): boolean {
+  const lastLine = tex.slice(tex.lastIndexOf('\n') + 1);
+  return maskComments(lastLine) !== lastLine;
+}
+
 type RawRow = { tex: string; sep?: string };
 
 /**
  * Split an environment body into rows at `\\` separators that occur at
  * brace/environment nesting depth zero. A `\\` inside `\begin{cases}...\end{cases}`,
  * a matrix environment, or a brace group is part of that construct, not a row
- * boundary. Separators may be `\\`, `\\*`, or carry a spacing argument like `\\[2em]`.
+ * boundary, and nothing in a comment counts. Separators may be `\\`, `\\*`, or carry a
+ * spacing argument like `\\[2em]`.
  */
 function splitRows(body: string): RawRow[] | undefined {
   const rows: RawRow[] = [];
@@ -48,17 +66,19 @@ function splitRows(body: string): RawRow[] | undefined {
   let envDepth = 0;
   let rowStart = 0;
   let i = 0;
-  while (i < body.length) {
-    const char = body[i];
+  // Read the structure without comments; the rows are cut from `body` itself
+  const code = maskComments(body);
+  while (i < code.length) {
+    const char = code[i];
     if (char === '\\') {
-      const next = body[i + 1];
+      const next = code[i + 1];
       if (next === '\\') {
         if (braceDepth === 0 && envDepth === 0) {
           // Row separator: consume optional `*` and optional `[<len>]`
           let sepEnd = i + 2;
-          if (body[sepEnd] === '*') sepEnd += 1;
-          if (body[sepEnd] === '[') {
-            const close = body.indexOf(']', sepEnd);
+          if (code[sepEnd] === '*') sepEnd += 1;
+          if (code[sepEnd] === '[') {
+            const close = code.indexOf(']', sepEnd);
             if (close === -1) return undefined; // malformed; bail out
             sepEnd = close + 1;
           }
@@ -74,9 +94,9 @@ function splitRows(body: string): RawRow[] | undefined {
         i += 2; // escaped brace: does not affect depth
         continue;
       }
-      const command = body.slice(i + 1).match(/^[a-zA-Z]+/)?.[0];
+      const command = code.slice(i + 1).match(/^[a-zA-Z]+/)?.[0];
       if (command === 'begin' || command === 'end') {
-        const group = readBraceGroup(body, i + 1 + command.length);
+        const group = readBraceGroup(code, i + 1 + command.length);
         if (!group) return undefined; // malformed; bail out
         envDepth += command === 'begin' ? 1 : -1;
         if (envDepth < 0) return undefined; // unbalanced \end
@@ -95,13 +115,15 @@ function splitRows(body: string): RawRow[] | undefined {
   }
   if (braceDepth !== 0 || envDepth !== 0) return undefined;
   rows.push({ tex: body.slice(rowStart) });
-  // A trailing `\\` leaves a whitespace-only final row; drop it but keep the
-  // previous row's separator out of the rebuilt output (it was a trailing
-  // separator, not a boundary between rows).
+  // A trailing `\\` leaves a final row of only whitespace or comments. It is not a row:
+  // its text goes to the end of the previous one, whose separator is kept out of the
+  // rebuilt output (it was a trailing separator, not a boundary between rows).
   const last = rows[rows.length - 1];
-  if (rows.length > 1 && last.tex.trim() === '') {
+  if (rows.length > 1 && maskComments(last.tex).trim() === '') {
     rows.pop();
-    delete rows[rows.length - 1].sep;
+    const previous = rows[rows.length - 1];
+    previous.tex += last.tex;
+    delete previous.sep;
   }
   return rows;
 }
@@ -164,16 +186,19 @@ export function scanMathRows(value: string): ScannedMathRows | undefined {
   if (!rawRows) return undefined;
   let labelsStripped = false;
   const rows: ScannedMathRow[] = rawRows.map((raw) => {
-    const labels = [...raw.tex.matchAll(LABEL_PATTERN)].map((m) => m[1]);
+    // A commented-out `\label`, `\nonumber` or `\tag` is not the row's
+    const code = maskComments(raw.tex);
+    const labels = [...code.matchAll(LABEL_PATTERN)].map((m) => m[1]);
     // Trim each row: re-assembled environments must not contain blank lines,
-    // which are hard errors inside amsmath environments in LaTeX
-    const tex = (labels.length ? raw.tex.replace(LABEL_PATTERN, '') : raw.tex).trim();
-    if (labels.length) labelsStripped = true;
-    const tagMatch = findTag(raw.tex);
+    // which are hard errors inside amsmath environments in LaTeX.
+    // Commented-out labels go too, or one would be taken to label the whole block
+    const tex = raw.tex.replace(LABEL_PATTERN, '').trim();
+    if (tex !== raw.tex.trim()) labelsStripped = true;
+    const tagMatch = findTag(code);
     const row: ScannedMathRow = {
       tex,
       sep: raw.sep,
-      nonumber: NONUMBER_PATTERN.test(raw.tex) || undefined,
+      nonumber: NONUMBER_PATTERN.test(code) || undefined,
       tag: tagMatch?.tag,
       tagStar: tagMatch?.star || undefined,
     };
@@ -252,13 +277,15 @@ export function buildRowTex(
   const envName = `${info.env}${starred ? '*' : ''}`;
   const body = info.rows
     .map((row, index) => {
-      let tex = row.tex;
-      if (opts?.injectLabels && row.label) tex = `${tex} \\label{${row.label}}`;
+      const added: string[] = [];
+      if (opts?.injectLabels && row.label) added.push(`\\label{${row.label}}`);
       if (opts?.injectTags && row.enumerator && !row.tag && !row.nonumber) {
-        tex = `${tex} \\tag{${row.enumerator}}`;
+        added.push(`\\tag{${row.enumerator}}`);
       }
-      const sep = index < info.rows.length - 1 ? (row.sep ?? '\\\\') : '';
-      return `${tex}${sep ? ` ${sep}` : ''}`;
+      if (index < info.rows.length - 1) added.push(row.sep ?? '\\\\');
+      if (!added.length) return row.tex;
+      // On a new line after a comment, which would otherwise take them
+      return `${row.tex}${endsInComment(row.tex) ? '\n' : ' '}${added.join(' ')}`;
     })
     .join('\n');
   return `\\begin{${envName}}${info.envArg ?? ''}\n${body}\n\\end{${envName}}`;
