@@ -167,13 +167,17 @@ export async function runIpynbExport(
       copies,
     );
   }
+  // The urls of the images the notebook is written with. Searching its text for a url
+  // would miss one the writer escapes, and find one inside a longer url
+  const imageUrls = new Set<string>();
+  ipynbOpts.onImageUrl = (url) => imageUrls.add(url);
   const mdOut = writeIpynb(vfile, mdast as any, frontmatter, ipynbOpts);
   logMessagesFromVFile(session, mdOut);
   if (images === 'site') {
-    warnImagesNotOnSite(session, article.file, notOnSite, mdOut.result as string);
-    warnOutputImagesNotOnSite(session, article.file, mdast, mdOut.result as string);
+    warnImagesNotOnSite(session, article.file, notOnSite, imageUrls);
+    warnOutputImagesNotOnSite(session, article.file, mdast, imageUrls);
   }
-  copyReferencedImages(session, article.file, copies, mdOut.result as string);
+  copyReferencedImages(session, article.file, copies, imageUrls);
   session.log.info(toc(`📓 Exported IPYNB in %s, copying to ${output}`));
   writeFileToFolder(output, mdOut.result as string);
   return { tempFolders: [] };
@@ -384,18 +388,19 @@ export type ImageNotOnSite = { image: GenericNode; path: string; siteFile: strin
 
 /**
  * Report each image the website has no copy of (from `pointImagesAtWebsite`) that the
- * notebook refers to, by the url its node now holds. The notebook leaves some of the
- * page out, such as a block with `visibility: hide` or `remove`, and an image there is
- * not reported.
+ * notebook refers to: one whose node holds one of `imageUrls`, the urls the notebook's
+ * images are written with. The notebook leaves some of the page out, such as a block with
+ * `visibility: hide` or `remove`, and an image there is not reported.
  */
 export function warnImagesNotOnSite(
   session: ISession,
   sourceFile: string,
   notOnSite: ImageNotOnSite[],
-  notebook: string,
+  imageUrls: Set<string>,
 ) {
   notOnSite.forEach(({ image, path: url, siteFile }) => {
-    if (!notebook.includes(image.url)) return;
+    // A figure may be written from its `urlSource`, any other image from its `url`
+    if (!imageUrls.has(image.url) && !imageUrls.has(image.urlSource)) return;
     addWarningForFile(
       session,
       sourceFile,
@@ -435,12 +440,12 @@ export function warnOutputImagesNotOnSite(
   session: ISession,
   sourceFile: string,
   mdast: GenericParent,
-  notebook: string,
+  imageUrls: Set<string>,
 ) {
   const cache = castSession(session);
   (selectAll('container[kind=figure] output', mdast) as GenericNode[]).forEach((output) => {
     const url = outputImageUrl(output);
-    if (!url || !notebook.includes(url)) return;
+    if (!url || !imageUrls.has(url)) return;
     const [mimeType, item] =
       Object.entries(output.jupyter_data.data as Record<string, any>).find(
         ([, data]) => data?.path === url,
@@ -466,11 +471,11 @@ export function copyReferencedImages(
   session: ISession,
   sourceFile: string,
   copies: Map<string, LocalImageCopy>,
-  notebook: string,
+  imageUrls: Set<string>,
 ) {
   copies.forEach(({ source, destination }, url) => {
     // A copy's name holds a hash of its content, so one already there is the same image
-    if (!notebook.includes(url) || fs.existsSync(destination)) return;
+    if (!imageUrls.has(url) || fs.existsSync(destination)) return;
     try {
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.copyFileSync(source, destination);

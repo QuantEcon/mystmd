@@ -15,4 +15,12 @@ export type NestedState = State & Partial<NestedLevels>;
 
 export type Parent = Parameters<Handle>[1];
 
+export type ImageUrlOptions = {
+  /**
+   * Called with each image url as it is written, before any escaping, and possibly more
+   * than once for an image
+   */
+  onImageUrl?: (url: string) => void;
+};
+
 export type Validator = (node: any, file: VFile) => void;

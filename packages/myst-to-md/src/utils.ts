@@ -6,7 +6,13 @@ import { simplifyLicenses } from 'myst-frontmatter';
 import type { Root } from 'myst-spec';
 import { selectAll } from 'unist-util-select';
 import type { VFile } from 'vfile';
-import type { NestedKinds, NestedLevels, NestedState, Validator } from './types.js';
+import type {
+  ImageUrlOptions,
+  NestedKinds,
+  NestedLevels,
+  NestedState,
+  Validator,
+} from './types.js';
 
 type Kind = keyof NestedKinds;
 
@@ -33,6 +39,11 @@ export function popNestedLevel(kind: Kind, state: NestedState, value?: number) {
   if ($state.nestedLevels[kind] < 0) $state.nestedLevels[kind] = 0;
   if (!$state.nestedLevels[kind]) $state.nestedMaxLevels[kind] = 0;
   return nesting;
+}
+
+/** Pass an image url that is being written to `writeMd`'s `onImageUrl` */
+export function reportImageUrl(state: NestedState, url?: string) {
+  if (url) (state.options as ImageUrlOptions).onImageUrl?.(url);
 }
 
 /**
