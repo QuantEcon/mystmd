@@ -1987,6 +1987,34 @@ cases:
 
       <tr><td>b</td></tr>
       </table>
+  - title: Two tables with a script between them in one raw html block fail
+    source: |
+      ```{raw} html
+      <table><tr><td>1</td></tr></table>
+      <script src="https://example.com/widget.js"></script>
+      <table><tr><td>2</td></tr></table>
+      ```
+    failures:
+      - line: 1
+        rule: raw-html
+        message: is neither the notebook header, an HTML table nor an iframe
+  - title: Two adjacent tables in one raw html block fail
+    source: |
+      ```{raw} html
+      <table><tr><td>1</td></tr></table>
+      <table><tr><td>2</td></tr></table>
+      ```
+    failures:
+      - line: 1
+        rule: raw-html
+        message: is neither the notebook header, an HTML table nor an iframe
+  - title: A table nested inside a single raw html table becomes HTML
+    source: |
+      ```{raw} html
+      <table><tr><td><table><tr><td>inner</td></tr></table></td></tr></table>
+      ```
+    result: |
+      <table><tr><td><table><tr><td>inner</td></tr></table></td></tr></table>
   - title: A raw latex block inside {only} latex goes with it
     source: |
       Before.

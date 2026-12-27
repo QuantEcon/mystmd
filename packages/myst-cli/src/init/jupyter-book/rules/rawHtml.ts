@@ -11,6 +11,17 @@ const IFRAME = /^<iframe\b[^>]*>\s*<\/iframe>$/;
 const TABLE = /^<table[\s>][\s\S]*<\/table>$/;
 
 /**
+ * Whether the body is a single `<table>` element and nothing else. Parsing the
+ * fragment with the same HTML parser mystmd uses tells sibling tables (with or
+ * without content between them) apart from one table, nested tables included.
+ */
+function isSingleTable(html: string): boolean {
+  const tree = { type: 'root', children: [{ type: 'html', value: html }] };
+  htmlTransform(tree);
+  return tree.children.length === 1 && tree.children[0].type === 'table';
+}
+
+/**
  * The attributes of an `<iframe>`, as the HTML parser that mystmd uses reads
  * them: by property name (`data-src` is `dataSrc`, not `src`), with their
  * character references decoded (`&amp;` is `&`)
@@ -98,7 +109,7 @@ export const rawHtml: UpgradeRule = {
           api.replace(block.open, end, replacement);
           return;
         }
-        if (format === 'html' && TABLE.test(html)) {
+        if (format === 'html' && TABLE.test(html) && isSingleTable(html)) {
           // An HTML block runs on until a blank line, so the table keeps blank
           // lines around it, or the Markdown beside it is swallowed
           const replacement = [...body];
