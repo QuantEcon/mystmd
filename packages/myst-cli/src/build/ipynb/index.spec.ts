@@ -144,7 +144,25 @@ describe('collectImageData', () => {
     );
     expect(Object.keys(data)).toEqual(['files/a.png', 'files/b.png']);
   });
-  it('leaves out the outputs that are not in a figure', async () => {
+  it('reads the image of an embedded output', async () => {
+    memfs.vol.fromJSON({ '/out/files/a.png': 'A' });
+    const data = await collectImageData(
+      session,
+      {
+        type: 'root',
+        children: [
+          {
+            type: 'embed',
+            children: [{ type: 'outputs', children: [output({ 'image/png': 'files/a.png' })] }],
+          },
+        ],
+      },
+      '/project/index.md',
+      '/out',
+    );
+    expect(Object.keys(data)).toEqual(['files/a.png']);
+  });
+  it('leaves out the outputs that are not in a figure or an embed', async () => {
     memfs.vol.fromJSON({ '/out/files/a.png': 'A' });
     const data = await collectImageData(
       session,

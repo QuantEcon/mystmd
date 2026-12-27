@@ -184,6 +184,16 @@ export function scanMathRows(value: string): ScannedMathRows | undefined {
 }
 
 /**
+ * The text references show for the `\tag{...}` of an equation that is not numbered by row,
+ * if it has one outside a comment
+ */
+export function equationTag(value: string): string | undefined {
+  // Line breaks go first, so that `\\%` starts a comment and `\%` does not
+  const found = findTag(value.replace(/\\\\/g, ' ').replace(/(?<!\\)%.*/g, ''));
+  return found && tagReferenceText(found.tag);
+}
+
+/**
  * The text a `\tag{...}` gives references to its equation
  *
  * The tag's TeX still draws the equation's own label; this is what `{eq}`

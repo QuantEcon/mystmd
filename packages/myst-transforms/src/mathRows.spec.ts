@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { u } from 'unist-builder';
 import { VFile } from 'vfile';
-import { scanMathRows, buildRowTex, tagReferenceText } from './mathRows';
+import { scanMathRows, buildRowTex, equationTag, tagReferenceText } from './mathRows';
 import { mathLabelTransform, mathTransform, renderRowNumberedMathTransform } from './math';
 import { ReferenceState, enumerateTargetsTransform } from './enumerate';
 
@@ -338,5 +338,18 @@ describe('labelled starred environments and tag references (#83, #84)', () => {
     expect(state.getTarget('eq-budget')?.node.enumerator).toBe('budget');
     expect(rows.rows.rows[0].tag).toBe('\\text{(capital Euler)}');
     expect(rows.html).toContain('capital Euler');
+  });
+});
+
+describe('equationTag', () => {
+  test.each([
+    ['x = 1 \\tag{A}', 'A'],
+    ['x = 1 \\tag*{\\text{B}}', 'B'],
+    ['x = 1 % \\tag{C}', undefined],
+    ['x = 1 \\% \\tag{D}', 'D'],
+    ['x = 1 \\\\% \\tag{E}', undefined],
+    ['x = 1', undefined],
+  ])('%s', (value, tag) => {
+    expect(equationTag(value)).toBe(tag);
   });
 });

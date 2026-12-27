@@ -48,6 +48,7 @@ exports:
 
 Without jupyterlab-myst, MyST syntax shows as raw text. Both kinds of notebook can be built from the same page, with an export for each.
 
+(ipynb-commonmark)=
 With `markdown: commonmark`, the default, MyST-specific syntax is converted to plain CommonMark equivalents:
 
 ```{list-table} CommonMark conversions
@@ -60,8 +61,8 @@ With `markdown: commonmark`, the default, MyST-specific syntax is converted to p
   * `$E=mc^2$` dollar math
 - * `$$` math blocks
   * `$$...$$` (preserved), with the number of a numbered equation inside it as `\tag{1}`; the rows of an `align` or `gather` are written as `align*` or `gather*`, with a `\tag` on each numbered row
-- * `` {eq}`label` `` references
-  * The equation's number as text, such as `(1)`, or `(1a)` for a subequation
+- * `` {eq}`label` ``, `` {numref}`label` `` and other references
+  * The reference's text, such as `Figure 1`, `(1)`, or `(1a)` for a subequation; a reference to an equation with its own `\tag` shows the tag. A reference to a heading of the notebook links to it, and one into another MyST project links to that project's website. A reference to a label that isn't found shows the label
 - * `` {cite}`key` `` and `` {cite:p}`key` `` citations
   * The rendered citation as text, such as `Ljungqvist & Sargent (2012)`, or `(Ljungqvist & Sargent, 2012)`
 - * `:::{exercise}` and `:::{solution}` directives
@@ -69,7 +70,7 @@ With `markdown: commonmark`, the default, MyST-specific syntax is converted to p
 - * `:::{proof:theorem}` directives
   * **Theorem N** bold headers
 - * Figures with captions
-  * `![alt](url)` with italic caption. A figure of a notebook cell's output (`{figure} #label`) is an image of each of the output's images, with the caption as its alt text; a figure with no image output is its caption alone
+  * `![alt](url)` with italic caption. A figure of a notebook cell's output (`{figure} #label`) is an image of each of the output's images, with the caption as its alt text; a figure with no image output is its caption alone. A figure of several images or subfigures shows each
 - * Tables with captions
   * The table, with its caption in bold above it
 - * Tab sets
@@ -82,8 +83,14 @@ With `markdown: commonmark`, the default, MyST-specific syntax is converted to p
   * `![alt](url)` images; an SVG image written inline is an HTML `<img>` (see [](#ipynb-images))
 - * `{code}` directives
   * Fenced code blocks
+- * `{embed}` directives
+  * The embedded content, converted as above; of a notebook cell, its code and the images of its output
+- * `{iframe}` directives
+  * A link to the address, or the placeholder image linked to it
+- * Footnotes
+  * `[^a]` footnotes, as GitHub Flavored Markdown writes them. The renderers of JupyterLab and Google Colab show these as text
 - * `(label)=` targets
-  * Dropped (no CommonMark equivalent), so a link to the target no longer leads to it
+  * Dropped (no CommonMark equivalent); [references](#ipynb-commonmark) to them are written as above
 - * `% comments`
   * Dropped
 ```
@@ -112,7 +119,7 @@ The export's `images` option says how a notebook holds its local images:
   * Anywhere online, once the website has the images
 ```
 
-With `markdown: commonmark`, these include the images of a cell's output in a figure. Remote images (http/https URLs) and `data:` URLs are left as they are, and a local image that cannot be found is reported as an error.
+With `markdown: commonmark`, these include the images of a cell's output in a figure or an `{embed}`. Remote images (http/https URLs) and `data:` URLs are left as they are, and a local image that cannot be found is reported as an error.
 
 ### Inline images
 
