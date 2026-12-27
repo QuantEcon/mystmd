@@ -9,6 +9,7 @@ import type { TransformFn } from '../../process/mdast.js';
 import { postProcessMdast, transformMdast } from '../../process/mdast.js';
 import { loadProject, selectPageReferenceStates } from '../../process/site.js';
 import type { ISession } from '../../session/types.js';
+import { embedSourceFiles } from '../../transforms/embed.js';
 import { selectors } from '../../store/index.js';
 import type { ImageExtensions } from '../../utils/resolveExtension.js';
 
@@ -23,6 +24,7 @@ export async function getFileContent(
     titleDepths,
     preFrontmatters,
     execute,
+    resolveEmbeds,
   }: {
     projectPath?: string;
     imageExtensions: ImageExtensions[];
@@ -31,6 +33,11 @@ export async function getFileContent(
     titleDepths?: number | (number | undefined)[];
     preFrontmatters?: Record<string, any> | (Record<string, any> | undefined)[];
     execute?: boolean;
+    /**
+     * Post-process the pages the files embed from, for an export that writes the embedded
+     * content: an embed copies a page's references and links as that page holds them
+     */
+    resolveEmbeds?: boolean;
   },
 ) {
   const toc = tic();
@@ -83,16 +90,23 @@ export async function getFileContent(
       return { file };
     }),
   );
-  await Promise.all(
-    [...files, ...projectParts].map(async (file) => {
-      await postProcessMdast(session, {
-        file,
-        extraLinkTransformers,
-        pageReferenceStates,
-        minifyMaxCharacters: 0,
-      });
-    }),
-  );
+  const postProcess = (file: string) =>
+    postProcessMdast(session, {
+      file,
+      extraLinkTransformers,
+      pageReferenceStates,
+      minifyMaxCharacters: 0,
+    });
+  if (resolveEmbeds) {
+    for (const file of embedSourceFiles(
+      session,
+      [...files, ...projectParts],
+      pageReferenceStates,
+    )) {
+      await postProcess(file);
+    }
+  }
+  await Promise.all([...files, ...projectParts].map(postProcess));
   const selectedFiles = await Promise.all(
     files.map(async (file) => {
       const selectedFile = selectFile(session, file);

@@ -10,9 +10,9 @@
  * mdast nodes that `writeMd` already handles natively.
  */
 
-import type { GenericNode } from 'myst-common';
+import type { GenericNode, GenericParent } from 'myst-common';
 import { toText } from 'myst-common';
-import { buildRowTex } from 'myst-transforms';
+import { buildRowTex, scanMathRows, unnestTransform } from 'myst-transforms';
 import { select, selectAll } from 'unist-util-select';
 
 /**
@@ -75,7 +75,9 @@ function hasTag(tex: string): boolean {
  *
  * A numbered equation carries its number as a `\tag{N}`, as Jupyter has no
  * syntax for a `(label)` after the closing `$$`. The rows of an `align`,
- * `gather` or `alignat` each take their own number, as they do on a site.
+ * `gather` or `alignat` each take their own number, as they do on a site. A
+ * subequation of LaTeX's `subequations` is one row of its own `align*`, and its
+ * number goes inside that row.
  *
  * Input:  { type: 'math', value: 'E=mc^2', label: 'eq', enumerator: '1' }
  * Output: { type: 'html', value: '$$\nE=mc^2\n\\tag{1}\n$$' }
@@ -85,8 +87,14 @@ function transformMathBlock(node: GenericNode): GenericNode {
   if (node.rows) {
     value = buildRowTex(node.rows, { starred: true, injectTags: true });
   } else if (node.enumerator && node.enumerated !== false && !hasTag(value)) {
-    // On its own line, so that a trailing `%` comment cannot swallow it
-    value = `${value}\n\\tag{${node.enumerator}}`;
+    const env = node.kind === 'subequation' ? scanMathRows(value) : undefined;
+    if (env?.rows.length === 1) {
+      env.rows[0].enumerator = node.enumerator;
+      value = buildRowTex(env, { injectTags: true });
+    } else {
+      // On its own line, so that a trailing `%` comment cannot swallow it
+      value = `${value}\n\\tag{${node.enumerator}}`;
+    }
   }
   return {
     type: 'html',
@@ -113,16 +121,162 @@ function transformCiteGroup(node: GenericNode): GenericNode {
   return { type: 'text', value: narrative ? joined : `(${joined})` };
 }
 
+/** The inline nodes of a MyST tree */
+const INLINE = new Set([
+  'abbreviation',
+  'break',
+  'cite',
+  'citeGroup',
+  'crossReference',
+  'delete',
+  'emphasis',
+  'footnoteReference',
+  'image',
+  'inlineCode',
+  'inlineMath',
+  'link',
+  'mystRole',
+  'smallcaps',
+  'strong',
+  'subscript',
+  'superscript',
+  'text',
+  'underline',
+]);
+
 /**
- * Convert a reference to an equation, or to one of its subequations, to its
- * text, such as `(1)` or `(1a)`. The equation shows its number, but there is no
- * anchor for a link to lead to.
+ * Put the inline content of list items and definitions, which may have no paragraph, into
+ * one: the Markdown writer would otherwise write each of its nodes as a block of its own.
  */
-function transformCrossReference(node: GenericNode): GenericNode {
-  if ((node.kind === 'equation' || node.kind === 'subequation') && node.children?.length) {
-    return { type: 'root', children: node.children };
+function wrapInlineContent(node: GenericNode) {
+  if (!node.children) return;
+  node.children.forEach(wrapInlineContent);
+  if (node.type !== 'listItem' && node.type !== 'definitionDescription') return;
+  const children: GenericNode[] = [];
+  let paragraph: GenericNode | undefined;
+  for (const child of node.children) {
+    if (!INLINE.has(child.type)) {
+      paragraph = undefined;
+      children.push(child);
+      continue;
+    }
+    if (!paragraph) {
+      paragraph = { type: 'paragraph', children: [] };
+      children.push(paragraph);
+    }
+    paragraph.children?.push(child);
   }
-  return node;
+  node.children = children;
+}
+
+/**
+ * Give blocks and inline content their places before the tree is converted: an embed
+ * written mid-sentence holds blocks, which can't stay in its paragraph.
+ */
+export function prepareBlocks(tree: GenericParent) {
+  const inlineEmbed = select(
+    'paragraph > embed, listItem > embed, definitionDescription > embed',
+    tree,
+  );
+  unnestTransform(tree, 'paragraph', 'embed');
+  wrapInlineContent(tree);
+  if (!inlineEmbed) return;
+  // Trim the spaces left around the embed, which would be written as `&#x20;`
+  (selectAll('paragraph', tree) as GenericNode[]).forEach((paragraph) => {
+    const first = paragraph.children?.[0];
+    const last = paragraph.children?.[paragraph.children.length - 1];
+    if (first?.type === 'text') first.value = first.value?.trimStart();
+    if (last?.type === 'text') last.value = last.value?.trimEnd();
+  });
+}
+
+/** The nodes of a heading whose text the notebook's heading shows as it is */
+const PLAIN = new Set([
+  'heading',
+  'text',
+  'emphasis',
+  'strong',
+  'inlineCode',
+  'link',
+  'delete',
+  'crossReference',
+  'cite',
+  'citeGroup',
+]);
+
+/**
+ * The anchor Jupyter gives each heading the notebook writes, by the heading's identifier:
+ * its text, with a `-` for each space. Left out are a heading with anything but plain
+ * formatting, such as math or a role, whose anchor comes from what it renders, and one
+ * with an earlier heading's anchor, where a link would lead to that one.
+ */
+export function headingAnchors(tree: GenericNode): Map<string, string> {
+  const anchors = new Map<string, string>();
+  // Headings may share an identifier or an anchor: in both cases the first one has it
+  const identifiers = new Set<string>();
+  const taken = new Set<string>();
+  const visit = (node: GenericNode) => {
+    if (node.type === 'block' && (node.visibility === 'remove' || node.visibility === 'hide')) {
+      return;
+    }
+    if (node.type === 'heading') {
+      const anchor = toText(node).trim().replace(/ /g, '-');
+      const plain = (selectAll('*', node) as GenericNode[]).every((n) => PLAIN.has(n.type));
+      if (node.identifier && !identifiers.has(node.identifier) && plain && !taken.has(anchor)) {
+        anchors.set(node.identifier, anchor);
+      }
+      if (node.identifier) identifiers.add(node.identifier);
+      taken.add(anchor);
+    }
+    node.children?.forEach(visit);
+  };
+  visit(tree);
+  return anchors;
+}
+
+/**
+ * The text of a reference: its own, with the target's `\tag` in place of an equation's
+ * number, or the label of a target that was not found.
+ */
+function referenceText(node: GenericNode): GenericNode[] {
+  const label = node.label ?? node.identifier ?? '';
+  if (node.tagText) {
+    // A tag holding math, such as `$\star$`, is written as it is, for the viewer to render
+    return [{ type: node.tagText.includes('$') ? 'html' : 'text', value: node.tagText }];
+  }
+  if (!node.children?.length) return [{ type: 'text', value: label }];
+  if (node.resolved) return node.children;
+  return node.children.map((child: GenericNode) =>
+    child.type === 'text'
+      ? { ...child, value: child.value?.replace(/%s|\{number\}|\{name\}/g, () => label) }
+      : child,
+  );
+}
+
+/**
+ * Convert a reference to its text, such as `Figure 1` or `(1)`: a notebook has no anchor
+ * for a MyST label. A heading of this notebook is linked to the anchor Jupyter gives it,
+ * and a target in another MyST project to its address there.
+ */
+function transformCrossReference(node: GenericNode, opts?: CommonMarkOptions): GenericNode {
+  const children = referenceText(node);
+  if (node.remoteBaseUrl) {
+    const anchor = node.html_id ?? node.identifier;
+    const url = `${node.remoteBaseUrl}${node.url ?? ''}${anchor ? `#${anchor}` : ''}`;
+    return { type: 'link', url, children };
+  }
+  const anchor = node.remote ? undefined : opts?.headingAnchors?.get(node.identifier as string);
+  if (anchor) return { type: 'link', url: `#${anchor}`, children };
+  return { type: 'root', children };
+}
+
+/**
+ * A link written as `[](#label)` to a label that was not found would show nothing, so it
+ * is written as the label.
+ */
+function transformLink(node: GenericNode): GenericNode {
+  if (node.children?.length || !node.url?.startsWith('#') || node.url === '#') return node;
+  return { type: 'text', value: node.url.slice(1) };
 }
 
 /**
@@ -170,50 +324,113 @@ export function outputImageUrl(output: GenericNode): string | undefined {
  * A caption's text without its figure number, so `Figure 1: The output.` reads as `The output.`
  */
 function captionText(captionNode: GenericNode): string {
-  const withoutNumber = (node: GenericNode): GenericNode =>
-    node.children
-      ? {
-          ...node,
-          children: node.children
-            .filter((child: GenericNode) => child.type !== 'captionNumber')
-            .map(withoutNumber),
-        }
-      : node;
-  return toText(withoutNumber(captionNode)).trim();
+  const plain = (node: GenericNode): GenericNode => {
+    // Inline math is `$…$` by now, which an alt text doesn't render
+    if (node.type === 'html') return { ...node, value: node.value?.replace(/^\$([^$]*)\$$/, '$1') };
+    if (!node.children) return node;
+    const children = node.children.filter((child: GenericNode) => child.type !== 'captionNumber');
+    return { ...node, children: children.map(plain) };
+  };
+  return toText(plain(captionNode)).trim();
+}
+
+/** Whether a caption holds nothing but its figure number, as a subfigure's may */
+function isEmptyCaption(node: GenericNode): boolean {
+  if (node.type === 'captionNumber') return true;
+  if (node.type === 'text') return !node.value?.trim();
+  if (node.type !== 'caption' && node.type !== 'paragraph') return false;
+  return (node.children ?? []).every(isEmptyCaption);
 }
 
 /**
- * Convert a figure container to an image with caption text.
+ * Give the images whose alt text was generated from this caption the caption as it now
+ * reads: it was generated before citations and references had their text.
+ */
+function captionAltText(nodes: GenericNode[], captionNode?: GenericNode) {
+  const alt = captionNode ? captionText(captionNode) : '';
+  if (!alt) return;
+  nodes
+    .flatMap((node) => selectAll('image', node) as GenericNode[])
+    .filter((image) => image.autoAlt)
+    .forEach((image) => {
+      image.alt = alt;
+      delete image.autoAlt;
+    });
+}
+
+function isOutput(node: GenericNode): boolean {
+  return node.type === 'outputs' || node.type === 'output';
+}
+
+/** An image of the file the export wrote for each output that is an image */
+function outputImages(node: GenericNode, alt: string): GenericNode[] {
+  return (selectAll('output', node) as GenericNode[])
+    .flatMap((output) => outputImageUrl(output) ?? [])
+    .map((url) => ({ type: 'image', url, alt }));
+}
+
+/**
+ * Convert an `{embed}` to what it copies. The outputs of notebook cells are written as
+ * their images (a figure inside the embed already has its own), and a footnote that the
+ * copy does not refer to, which may come with the last part of a page, is left out.
+ */
+function transformEmbed(node: GenericNode): GenericNode {
+  const footnotes = new Set(
+    (selectAll('footnoteReference', node) as GenericNode[]).map((ref) => ref.identifier),
+  );
+  const copied = (nodes: GenericNode[]): GenericNode[] =>
+    nodes.flatMap((child) => {
+      if (child.type === 'footnoteDefinition' && !footnotes.has(child.identifier)) return [];
+      if (isOutput(child)) {
+        if (child.visibility === 'remove') return [];
+        // A figure holding the embed gives these its caption as their alt text
+        return outputImages(child, '').map((image) => ({ ...image, autoAlt: true }));
+      }
+      if (!child.children) return [child];
+      return [{ ...child, children: copied(child.children) }];
+    });
+  return { type: 'root', children: copied(node.children ?? []) };
+}
+
+/**
+ * Convert a figure container to its content with caption text.
  *
  * Input:  { type: 'container', kind: 'figure', children: [image, caption, legend] }
  * Output: { type: 'image', url: '...', alt: 'caption text' }
  *         followed by caption paragraph if present
  *
- * A figure that embeds a notebook cell holds the cell's `outputs` instead of an image. Each
+ * All of the content is kept, so a figure of several images or subfigures shows each. A
+ * figure that embeds a notebook cell holds the cell's `outputs` instead of an image. Each
  * output that is an image is written as an image of the file the export wrote for it, and a
  * figure whose outputs are none (HTML, a widget, an error) is written as its caption alone.
  */
 function transformFigure(node: GenericNode): GenericNode {
-  const imageNode: GenericNode | undefined = select('image', node);
   const captionNode: GenericNode | undefined = select('caption', node);
   const legendNode: GenericNode | undefined = select('legend', node);
 
-  const alt = imageNode?.alt ?? (captionNode ? captionText(captionNode) : '');
-  const outputs = imageNode ? [] : (selectAll('output', node) as GenericNode[]);
-  const urls = imageNode
-    ? [imageNode.urlSource ?? imageNode.url ?? '']
-    : outputs.flatMap((output) => outputImageUrl(output) ?? []);
-
-  // A figure with no image and no output keeps the empty URL it always had.
-  const children: GenericNode[] = (urls.length || outputs.length ? urls : ['']).map((url) => ({
-    type: 'image',
-    url,
-    alt,
-    title: imageNode?.title,
-  }));
+  const alt = captionNode ? captionText(captionNode) : '';
+  const hasOutputs = !!select('output', node);
+  const parts = (node.children ?? []).filter(
+    (child) =>
+      child !== captionNode &&
+      child !== legendNode &&
+      (isOutput(child) || child.visibility !== 'remove'),
+  );
+  // A placeholder stands in for the outputs, but not beside an image
+  const images = (selectAll('image', { type: 'root', children: parts }) as GenericNode[]).filter(
+    (image) => !image.placeholder,
+  );
+  const standIn = !images.length && parts.some((child) => child.placeholder);
+  const content = parts.flatMap((child) => {
+    if (isOutput(child)) return standIn ? [] : outputImages(child, alt);
+    return child.placeholder && !standIn ? [] : [child];
+  });
+  // A figure with no content and no output keeps the empty URL it always had.
+  const children: GenericNode[] =
+    content.length || hasOutputs ? content : [{ type: 'image', url: '', alt }];
 
   // Add caption as a paragraph below the image if present
-  if (captionNode?.children?.length) {
+  if (captionNode?.children?.length && !isEmptyCaption(captionNode)) {
     children.push({
       type: 'paragraph',
       children: [{ type: 'emphasis', children: captionNode.children }],
@@ -224,6 +441,7 @@ function transformFigure(node: GenericNode): GenericNode {
   if (legendNode?.children?.length) {
     children.push(...legendNode.children);
   }
+  captionAltText(children, captionNode);
 
   return { type: 'root', children };
 }
@@ -249,6 +467,7 @@ function transformTableContainer(node: GenericNode): GenericNode {
   if (tableNode) {
     children.push(tableNode);
   }
+  captionAltText(children, captionNode);
 
   return { type: 'root', children };
 }
@@ -470,7 +689,24 @@ function transformImage(node: GenericNode): GenericNode {
     url: node.url ?? node.urlSource ?? '',
     alt: node.alt ?? '',
     title: node.title,
+    // For the figure or table that holds it
+    ...(node.placeholder ? { placeholder: true } : {}),
+    ...(node.data?.altTextIsAutoGenerated ? { autoAlt: true } : {}),
   };
+}
+
+/**
+ * Convert an `{iframe}`, which a notebook can't show, to a link to its address: its
+ * placeholder image, if it has one, or else its title or the address.
+ */
+function transformIframe(node: GenericNode): GenericNode | null {
+  if (!node.src) return null;
+  const images = node.children?.filter((child) => child.type === 'image') ?? [];
+  const text = node.title || node.src;
+  const children = images.length
+    ? images.map((image) => ({ ...image, alt: image.alt || text }))
+    : [{ type: 'text', value: text }];
+  return { type: 'paragraph', children: [{ type: 'link', url: node.src, children }] };
 }
 
 /**
@@ -501,6 +737,17 @@ function transformMystRole(node: GenericNode): GenericNode {
 export interface CommonMarkOptions {
   /** Drop solution blocks from output (default: false) */
   dropSolutions?: boolean;
+  /** The notebook's heading anchors (`headingAnchors`), for references to them */
+  headingAnchors?: Map<string, string>;
+}
+
+/** Remove what an `{embed}` copies but does not show, such as code tagged `remove-input` */
+function pruneRemoved(node: GenericNode) {
+  if (!node.children) return;
+  node.children = node.children.filter(
+    (child) => child.type === 'outputs' || child.visibility !== 'remove',
+  );
+  node.children.forEach(pruneRemoved);
 }
 
 /**
@@ -510,7 +757,7 @@ export interface CommonMarkOptions {
  * Returns the (possibly replaced) root node.
  */
 export function transformToCommonMark(tree: GenericNode, opts?: CommonMarkOptions): GenericNode {
-  const dropSolutions = opts?.dropSolutions ?? false;
+  if (tree.type === 'embed') pruneRemoved(tree);
 
   // Process children recursively (bottom-up so nested directives are handled first)
   if (tree.children) {
@@ -520,7 +767,7 @@ export function transformToCommonMark(tree: GenericNode, opts?: CommonMarkOption
     // Then, transform this node's children — replacing nodes that need conversion
     const newChildren: GenericNode[] = [];
     for (const child of tree.children) {
-      const transformed = transformNode(child, dropSolutions);
+      const transformed = transformNode(child, opts);
       if (transformed === null) {
         // Node should be dropped (e.g., solution with dropSolutions=true)
         continue;
@@ -554,7 +801,7 @@ export function transformToCommonMark(tree: GenericNode, opts?: CommonMarkOption
  * Returns the node unchanged if no transformation is needed.
  * Returns null if the node should be removed.
  */
-function transformNode(node: GenericNode, dropSolutions: boolean): GenericNode | null {
+function transformNode(node: GenericNode, opts?: CommonMarkOptions): GenericNode | null {
   switch (node.type) {
     case 'admonition':
       return transformAdmonition(node);
@@ -567,7 +814,14 @@ function transformNode(node: GenericNode, dropSolutions: boolean): GenericNode |
     case 'citeGroup':
       return transformCiteGroup(node);
     case 'crossReference':
-      return transformCrossReference(node);
+      return transformCrossReference(node, opts);
+    case 'link':
+      return transformLink(node);
+    case 'iframe':
+      return transformIframe(node);
+    case 'mathGroup':
+      // LaTeX's `subequations`: each of its equations is written in turn
+      return { type: 'root', children: node.children ?? [] };
     case 'container':
       if (node.kind === 'figure') return transformFigure(node);
       if (node.kind === 'table') return transformTableContainer(node);
@@ -580,7 +834,7 @@ function transformNode(node: GenericNode, dropSolutions: boolean): GenericNode |
     case 'exercise':
       return transformExercise(node);
     case 'solution':
-      return transformSolution(node, dropSolutions);
+      return transformSolution(node, opts?.dropSolutions ?? false);
     case 'proof':
       return transformProof(node);
     case 'tabSet':
@@ -593,6 +847,8 @@ function transformNode(node: GenericNode, dropSolutions: boolean): GenericNode |
       return transformDetails(node);
     case 'aside':
       return transformAside(node);
+    case 'embed':
+      return transformEmbed(node);
     case 'include':
       // Include directives are resolved during transformMdast — their children
       // contain the fully-parsed content from the included file.  Unwrap them

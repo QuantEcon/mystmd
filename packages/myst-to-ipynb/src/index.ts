@@ -6,7 +6,7 @@ import type { GenericNode } from 'myst-common';
 import type { PageFrontmatter } from 'myst-frontmatter';
 import { writeMd } from 'myst-to-md';
 import { select } from 'unist-util-select';
-import { transformToCommonMark } from './commonmark.js';
+import { headingAnchors, prepareBlocks, transformToCommonMark } from './commonmark.js';
 import type { CommonMarkOptions } from './commonmark.js';
 import { embedImages } from './images.js';
 export type { ImageData } from './types.js';
@@ -239,6 +239,8 @@ export function writeIpynb(
   // so they become proper notebook code cells instead of being
   // absorbed into markdown cells.
   node = liftCodeCellsFromGatedNodes(node, options?.commonmark);
+  // A reference may be in another cell than the heading it links to
+  const commonmarkOpts = { ...options?.commonmark, headingAnchors: headingAnchors(node as any) };
 
   const cells = (node.children as Block[])
     .map((block: Block) => {
@@ -255,10 +257,9 @@ export function writeIpynb(
       // Build the sub-tree for this markdown cell
       let blockTree: any = { type: 'root', children: [block] };
       if (markdownFormat === 'commonmark') {
-        blockTree = transformToCommonMark(
-          JSON.parse(JSON.stringify(blockTree)),
-          options?.commonmark,
-        );
+        blockTree = JSON.parse(JSON.stringify(blockTree));
+        prepareBlocks(blockTree);
+        blockTree = transformToCommonMark(blockTree, commonmarkOpts);
       }
       // Embed the cell's local images, on the tree, before it is written as Markdown
       let attachments: Record<string, Record<string, string>> | undefined;

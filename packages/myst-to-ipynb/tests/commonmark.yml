@@ -1615,7 +1615,7 @@ cases:
         - cell_type: markdown
           metadata: {}
           source:
-            - "Equation (1) and [Figure 1](#fig-a)"
+            - "Equation (1) and Figure 1"
       metadata:
         language_info:
           name: python
@@ -1701,6 +1701,595 @@ cases:
             - "[^a]: First.\n"
             - "\n"
             - "[^b]: Second."
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: a reference to a missing label is written as its label
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: paragraph
+              children:
+                - type: crossReference
+                  label: nolabel
+                  identifier: nolabel
+                - type: text
+                  value: ', '
+                - type: crossReference
+                  label: fig-none
+                  identifier: fig-none
+                  children:
+                    - type: text
+                      value: see %s
+                - type: text
+                  value: ', '
+                - type: link
+                  url: '#eq-none'
+                  children: []
+                - type: text
+                  value: ', '
+                - type: link
+                  url: '#eq-none'
+                  children:
+                    - type: text
+                      value: mine
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - 'nolabel, see fig-none, eq-none, [mine](#eq-none)'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: references link only to headings of the notebook and to other projects
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: paragraph
+              children:
+                - type: crossReference
+                  identifier: two-words
+                  kind: heading
+                  resolved: true
+                  children:
+                    - type: text
+                      value: Two words
+                - type: text
+                  value: ', '
+                - type: crossReference
+                  identifier: elsewhere
+                  kind: heading
+                  resolved: true
+                  remote: true
+                  url: /other
+                  children:
+                    - type: text
+                      value: Elsewhere
+                - type: text
+                  value: ', '
+                - type: crossReference
+                  identifier: again
+                  kind: heading
+                  resolved: true
+                  children:
+                    - type: text
+                      value: Again
+                - type: text
+                  value: ', '
+                - type: crossReference
+                  identifier: fig-ext
+                  html_id: fig-ext
+                  kind: figure
+                  resolved: true
+                  remoteBaseUrl: https://example.org
+                  url: /page
+                  children:
+                    - type: text
+                      value: Figure 1
+        - type: block
+          children:
+            - type: heading
+              depth: 2
+              identifier: first-again
+              children:
+                - type: text
+                  value: Again
+            - type: heading
+              depth: 2
+              identifier: two-words
+              children:
+                - type: text
+                  value: Two words
+            - type: heading
+              depth: 2
+              identifier: again
+              children:
+                - type: text
+                  value: Again
+            - type: heading
+              depth: 2
+              identifier: two-words
+              children:
+                - type: text
+                  value: Later
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - '[Two words](#Two-words), Elsewhere, Again, [Figure 1](https://example.org/page#fig-ext)'
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "## Again\n"
+            - "\n"
+            - "## Two words\n"
+            - "\n"
+            - "## Again\n"
+            - "\n"
+            - '## Later'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: a reference to an equation with its own tag shows the tag
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: paragraph
+              children:
+                - type: crossReference
+                  identifier: eq-a
+                  kind: equation
+                  resolved: true
+                  tagText: (A)
+                  children:
+                    - type: text
+                      value: (1)
+                - type: text
+                  value: ' and '
+                - type: crossReference
+                  identifier: eq-b
+                  kind: equation
+                  resolved: true
+                  tagText: ($\star$)
+                  children:
+                    - type: text
+                      value: (2)
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - '(A) and ($\star$)'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: LaTeX subequations are written with their numbers
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: mathGroup
+              children:
+                - type: math
+                  kind: subequation
+                  enumerator: 1a
+                  value: \begin{align*}a &= 1\end{align*}
+                - type: math
+                  kind: subequation
+                  enumerator: 1b
+                  value: b = 2
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "$$\n"
+            - "\\begin{align*}\n"
+            - "a &= 1 \\tag{1a}\n"
+            - "\\end{align*}\n"
+            - "$$\n"
+            - "\n"
+            - "$$\n"
+            - "b = 2\n"
+            - "\\tag{1b}\n"
+            - "$$"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: generated alt text is remade from the caption with its citations
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              children:
+                - type: image
+                  url: a.png
+                  alt: 'Citing  here.'
+                  data:
+                    altTextIsAutoGenerated: true
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: captionNumber
+                          kind: figure
+                          children:
+                            - type: text
+                              value: 'Figure 1:'
+                        - type: text
+                          value: 'Citing '
+                        - type: cite
+                          label: k1
+                          children:
+                            - type: text
+                              value: Smith (2020)
+                        - type: text
+                          value: ' here.'
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![Citing Smith (2020) here.](a.png)\n"
+            - "\n"
+            - '*Citing Smith (2020) here.*'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: a figure of subfigures keeps every image
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              children:
+                - type: container
+                  kind: figure
+                  subcontainer: true
+                  children:
+                    - type: image
+                      url: a.png
+                      alt: A
+                    - type: caption
+                      children:
+                        - type: paragraph
+                          children:
+                            - type: captionNumber
+                              kind: figure
+                              children:
+                                - type: text
+                                  value: (a)
+                - type: container
+                  kind: figure
+                  subcontainer: true
+                  children:
+                    - type: image
+                      url: b.png
+                      alt: B
+                    - type: caption
+                      children:
+                        - type: paragraph
+                          children:
+                            - type: text
+                              value: Second.
+                - type: caption
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: Both.
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![A](a.png)\n"
+            - "\n"
+            - "![B](b.png)\n"
+            - "\n"
+            - "*Second.*\n"
+            - "\n"
+            - '*Both.*'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: a figure with a placeholder is written with it rather than its outputs
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: container
+              kind: figure
+              children:
+                - type: outputs
+                  children:
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          image/png: { content_type: image/png, path: files/a.png }
+                - type: image
+                  url: still.png
+                  alt: Still
+                  placeholder: true
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - '![Still](still.png)'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: embedded content is written without what the embed removes
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: embed
+              source:
+                label: cell
+              children:
+                - type: code
+                  lang: python
+                  value: hidden()
+                  visibility: remove
+                - type: outputs
+                  visibility: show
+                  children:
+                    - type: output
+                      children: []
+                      jupyter_data:
+                        output_type: display_data
+                        metadata: {}
+                        data:
+                          image/png: { content_type: image/png, path: files/a.png }
+            - type: paragraph
+              children:
+                - type: text
+                  value: 'Before '
+                - type: embed
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: Embedded.
+                - type: text
+                  value: ' after.'
+            - type: embed
+              children: []
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "![](files/a.png)\n"
+            - "\n"
+            - "Before\n"
+            - "\n"
+            - "Embedded.\n"
+            - "\n"
+            - 'after.'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: an iframe is written as a link
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: iframe
+              src: https://example.org/a
+            - type: iframe
+              src: https://example.org/b
+              title: A video
+            - type: iframe
+              src: https://example.org/c
+              children:
+                - type: image
+                  url: still.png
+                  placeholder: true
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "<https://example.org/a>\n"
+            - "\n"
+            - "[A video](https://example.org/b)\n"
+            - "\n"
+            - '[![https://example.org/c](still.png)](https://example.org/c)'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: inline content of a list item or definition stays on one line
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: list
+              ordered: false
+              spread: false
+              children:
+                - type: listItem
+                  spread: false
+                  children:
+                    - type: text
+                      value: 'See '
+                    - type: crossReference
+                      identifier: t
+                      resolved: true
+                      children:
+                        - type: inlineCode
+                          value: x
+                        - type: text
+                          value: ' setting'
+                    - type: text
+                      value: .
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - '*   See `x` setting.'
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: a reference to a heading that renders a role is not linked
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: paragraph
+              children:
+                - type: crossReference
+                  identifier: about
+                  resolved: true
+                  children:
+                    - type: text
+                      value: About MyST
+            - type: heading
+              depth: 2
+              identifier: about
+              children:
+                - type: text
+                  value: 'About '
+                - type: abbreviation
+                  title: Markedly Structured Text
+                  children:
+                    - type: text
+                      value: MyST
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "About MyST\n"
+            - "\n"
+            - "## About {abbr}`MyST (Markedly Structured Text)`"
+      metadata:
+        language_info:
+          name: python
+      nbformat: 4
+      nbformat_minor: 2
+
+  - title: an embed leaves out the footnotes it does not refer to
+    options:
+      markdown: commonmark
+    mdast:
+      type: root
+      children:
+        - type: block
+          children:
+            - type: embed
+              children:
+                - type: paragraph
+                  children:
+                    - type: text
+                      value: Noted.
+                    - type: footnoteReference
+                      identifier: a
+                      label: a
+                - type: footnoteDefinition
+                  identifier: a
+                  label: a
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: Kept.
+                - type: footnoteDefinition
+                  identifier: b
+                  label: b
+                  children:
+                    - type: paragraph
+                      children:
+                        - type: text
+                          value: Left out.
+    ipynb:
+      cells:
+        - cell_type: markdown
+          metadata: {}
+          source:
+            - "Noted.[^a]\n"
+            - "\n"
+            - '[^a]: Kept.'
       metadata:
         language_info:
           name: python

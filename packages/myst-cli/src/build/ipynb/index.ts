@@ -34,6 +34,9 @@ import { getSourceFolder } from '../../transforms/links.js';
  */
 const FILES_URL = './files/';
 
+/** The outputs whose images `markdown: commonmark` writes: a figure's, and an embedded cell's */
+const NOTEBOOK_OUTPUTS = 'container[kind=figure] output, embed output';
+
 /** The values of the export's `markdown` option, the default first */
 const MARKDOWN = ['commonmark', 'myst'] as const;
 /** The values of the export's `images` option, the default first */
@@ -91,6 +94,7 @@ export async function runIpynbExport(
         filterKeys(article, [...PAGE_FRONTMATTER_KEYS, ...Object.keys(FRONTMATTER_ALIASES)]),
       ],
       execute,
+      resolveEmbeds: true,
     });
     return content;
   };
@@ -427,7 +431,7 @@ export async function isSitePage(
 }
 
 /**
- * Report, for `images: site`, each image of a figure's output that the notebook refers to
+ * Report, for `images: site`, each image of a figure's or embed's output that the notebook refers to
  * and that the website has no file for: an SVG of up to nbtx's `MAX_CHARS` characters,
  * which a site build keeps in its page. The export writes a file for every output.
  */
@@ -438,7 +442,7 @@ export function warnOutputImagesNotOnSite(
   notebook: string,
 ) {
   const cache = castSession(session);
-  (selectAll('container[kind=figure] output', mdast) as GenericNode[]).forEach((output) => {
+  (selectAll(NOTEBOOK_OUTPUTS, mdast) as GenericNode[]).forEach((output) => {
     const url = outputImageUrl(output);
     if (!url || !notebook.includes(url)) return;
     const [mimeType, item] =
@@ -490,8 +494,8 @@ export function copyReferencedImages(
  * Collect base64-encoded image data from the mdast tree, for `images: inline` and
  * `images: attachment`.
  *
- * Walks all image nodes via `selectAll('image', mdast)`, and the outputs of figures,
- * whose image `markdown: commonmark` writes as an image of its file. It resolves their
+ * Walks all image nodes via `selectAll('image', mdast)`, and the outputs of figures and
+ * embeds, whose image `markdown: commonmark` writes as an image of its file. It resolves their
  * filesystem paths using `getSourceFolder` (handles both absolute `/_static/...`
  * and relative paths), reads the files, and base64-encodes them into a map.
  *
@@ -515,7 +519,7 @@ export async function collectImageData(
 ): Promise<Record<string, ImageData>> {
   const imageData: Record<string, ImageData> = {};
   const imageUrls = (selectAll('image', mdast) as any[]).map((img) => img.url ?? img.urlSource);
-  const outputUrls = (selectAll('container[kind=figure] output', mdast) as GenericNode[]).flatMap(
+  const outputUrls = (selectAll(NOTEBOOK_OUTPUTS, mdast) as GenericNode[]).flatMap(
     (output) => outputImageUrl(output) ?? [],
   );
   const sourcePath = session.sourcePath();

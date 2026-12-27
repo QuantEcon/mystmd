@@ -33,7 +33,7 @@ import type { LinkTransformer } from './links/types.js';
 import { updateLinkTextIfEmpty } from './links/utils.js';
 import { fillNumbering, scopeAliasToDepth } from 'myst-frontmatter';
 import type { CounterFormat, PageFrontmatter, Numbering } from 'myst-frontmatter';
-import { tagReferenceText } from './mathRows.js';
+import { equationTag, tagReferenceText } from './mathRows.js';
 
 const TRANSFORM_NAME = 'myst-transforms:enumerate';
 
@@ -236,6 +236,8 @@ type ResolvableCrossReference = Omit<CrossReference, 'kind'> & {
   enumerator?: string;
   template?: string;
   resolved?: boolean;
+  /** The reference's text with the target equation's own `\tag` in place of its number */
+  tagText?: string;
   // If the cross reference is remote, then it will have a URL attached
   // This URL should be able to lookup the content; dataUrl is a direct link to structured mdast source data
   remote?: boolean;
@@ -979,6 +981,9 @@ export function addChildrenFromTargetNode(
   numbering = fillNumbering(numbering, DEFAULT_NUMBERING);
   const kind = kindFromNode(targetNode);
   const noNodeChildren = !node.children?.length;
+  // Filling in the number below replaces the reference's own text
+  const tag = targetNode.type === 'math' && equationTag((targetNode as MathNode).value ?? '');
+  const ownText = tag && !noNodeChildren ? toText(node.children) : undefined;
   if (kind === TargetKind.heading) {
     // §3.4(8) / #12 fix: a heading that nominally has numbering enabled but
     // never received an enumerator (e.g. on a page with page-level
@@ -1028,6 +1033,12 @@ export function addChildrenFromTargetNode(
     fillReferenceEnumerators(vfile, node, template, targetNode, title);
   }
   node.resolved = true;
+  // An equation with its own `\tag` shows that, not its number, which a static export
+  // (ipynb) needs to know, as it may not hold the equation itself
+  const text = ownText ?? node.template;
+  if (tag && text?.match(/%s|\{number\}/)) {
+    node.tagText = text.replace(/%s|\{number\}/g, () => tag);
+  }
   // The identifier may have changed in the lookup, but unlikely
   node.identifier = targetNode.identifier ?? node.identifier;
   node.html_id = targetNode.html_id ?? node.html_id;

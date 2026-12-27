@@ -4,10 +4,10 @@ import { filter } from 'unist-util-filter';
 import { remove } from 'unist-util-remove';
 import { selectAll } from 'unist-util-select';
 import {
+  MultiPageReferenceResolver,
   MystTransformer,
   SphinxTransformer,
   type IReferenceStateResolver,
-  type MultiPageReferenceResolver,
 } from 'myst-transforms';
 import type { GenericNode, GenericParent } from 'myst-common';
 import {
@@ -151,6 +151,58 @@ function targetsToTarget(targets: GenericNode[]): GenericNode {
   return { type: 'block', children: copyNode(targets) };
 }
 
+function isExternalLabel(label: string): boolean {
+  return label.startsWith('xref:') || label.startsWith('myst:');
+}
+
+/**
+ * The identifier an `{embed}` of this project names, and its file, if the label gives one.
+ * Returns undefined if that file is not found.
+ */
+function localEmbedTarget(session: ISession, label: string, file: string) {
+  let hash = label;
+  let linkFile: string | undefined;
+  if (label.includes('#')) {
+    const sourceFileFolder = getSourceFolder(label, file, session.sourcePath());
+    const linkFileWithTarget = fileFromSourceFolder(label, sourceFileFolder);
+    if (!linkFileWithTarget) return;
+    linkFile = linkFileWithTarget.split('#')[0];
+    hash = linkFileWithTarget.slice(linkFile.length + 1);
+  }
+  return { identifier: normalizeLabel(hash)?.identifier, linkFile };
+}
+
+/**
+ * The other files that the embeds of `files` copy from, each listed after those its own
+ * embeds copy from, so that they can be post-processed in that order
+ */
+export function embedSourceFiles(
+  session: ISession,
+  files: string[],
+  states: MultiPageReferenceResolver['states'],
+): string[] {
+  const seen = new Set(files);
+  const sources: string[] = [];
+  const visit = (file: string) => {
+    const mdast = castSession(session).$getMdast(file)?.post?.mdast;
+    if (!mdast) return;
+    const state = new MultiPageReferenceResolver(states, file);
+    (selectAll('embed', mdast) as Embed[]).forEach((node) => {
+      const label = node.source?.label;
+      if (!label || isExternalLabel(label)) return;
+      const { identifier, linkFile } = localEmbedTarget(session, label, file) ?? {};
+      if (!identifier) return;
+      const source = state.resolveStateProvider(identifier, linkFile)?.filePath;
+      if (!source || seen.has(source)) return;
+      seen.add(source);
+      visit(source);
+      sources.push(source);
+    });
+  };
+  files.forEach(visit);
+  return sources;
+}
+
 /**
  * This is the {embed} directive, that embeds nodes from elsewhere in a page.
  */
@@ -174,7 +226,7 @@ export async function embedTransform(
         fileError(vfile, 'Embed node does not have a label', { node });
         return;
       }
-      if (label.startsWith('xref:') || label.startsWith('myst:')) {
+      if (isExternalLabel(label)) {
         if (!mystTransformer.test(label)) {
           let note: string;
           const sphinxTransformer = new SphinxTransformer(references);
@@ -245,16 +297,9 @@ export async function embedTransform(
         }
         return;
       }
-      let hash = label;
-      let linkFile: string | undefined;
-      if (label.includes('#')) {
-        const sourceFileFolder = getSourceFolder(label, file, session.sourcePath());
-        const linkFileWithTarget = fileFromSourceFolder(label, sourceFileFolder);
-        if (!linkFileWithTarget) return;
-        linkFile = linkFileWithTarget.split('#')[0];
-        hash = linkFileWithTarget.slice(linkFile.length + 1);
-      }
-      const { identifier } = normalizeLabel(hash) ?? {};
+      const localTarget = localEmbedTarget(session, label, file);
+      if (!localTarget) return;
+      const { identifier, linkFile } = localTarget;
       if (!identifier) {
         fileError(vfile, 'Embed node does not have label', { node });
         return;
