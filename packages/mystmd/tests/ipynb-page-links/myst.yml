@@ -1,0 +1,6 @@
+version: 1
+project:
+  toc:
+    - file: index.md
+    - file: website.md
+    - file: other.md

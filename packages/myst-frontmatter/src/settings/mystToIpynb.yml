@@ -181,3 +181,21 @@ cases:
       settings:
         myst_to_ipynb:
           header: A header
+  - title: site url gets a slash added, beside an images url
+    raw:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/build/
+          site_url: https://example.org
+    normalized:
+      settings:
+        myst_to_ipynb:
+          images_url: https://example.org/build/
+          site_url: https://example.org/
+  - title: site url that is a relative path
+    raw:
+      settings:
+        myst_to_ipynb:
+          site_url: /lectures/
+    errors: 1
+    normalized: {}
