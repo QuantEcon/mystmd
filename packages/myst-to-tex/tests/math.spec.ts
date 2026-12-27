@@ -45,6 +45,23 @@ describe('myst-to-tex math', () => {
     const file = pipe.stringify(tree as any);
     expect((file.result as LatexResult).value).toEqual(tex);
   });
+  it('keeps the label and row break of a row that ends in a comment', () => {
+    const tree = u('root', [
+      u('math', {
+        value: '\\begin{align}\na % x\n\\\\ b\n\\end{align}',
+        rows: {
+          env: 'align',
+          rows: [{ tex: 'a % x', sep: '\\\\', label: 'eq-a' }, { tex: 'b' }],
+        },
+      }),
+    ]);
+    const pipe = unified().use(mystToTex);
+    pipe.runSync(tree as any);
+    const file = pipe.stringify(tree as any);
+    expect((file.result as LatexResult).value).toEqual(
+      '\\begin{align}\na % x\n\\label{eq-a} \\\\\nb\n\\end{align}',
+    );
+  });
   it('ignores typst value and use LaTeX value', () => {
     const tree = u('root', [
       u('math', {

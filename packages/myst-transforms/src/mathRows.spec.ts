@@ -100,6 +100,49 @@ describe('buildRowTex', () => {
   });
 });
 
+describe('rows with TeX comments (#231)', () => {
+  const rows = (body: string) => {
+    const scan = scanMathRows(`\\begin{align}\n${body}\n\\end{align}`)!;
+    scan.rows.forEach((row, index) => (row.enumerator = `${index + 1}`));
+    return scan;
+  };
+  const built = (body: string) =>
+    buildRowTex(rows(body), { starred: true, injectTags: true })
+      .replace('\\begin{align*}\n', '')
+      .replace('\n\\end{align*}', '');
+
+  test.each([
+    ['a comment ending a row', 'a % x\n\\\\ b', 'a % x\n\\tag{1} \\\\\nb \\tag{2}'],
+    ['a comment after \\\\', 'a \\\\ % x\nb % y', 'a \\tag{1} \\\\\n% x\nb % y\n\\tag{2}'],
+    ['a commented-out row', 'a \\\\\n% b \\\\\nc', 'a \\tag{1} \\\\\n% b \\\\\nc \\tag{2}'],
+    ['a commented-out last row', 'a \\\\\nb \\\\\n% c', 'a \\tag{1} \\\\\nb \n% c\n\\tag{2}'],
+    ['an escaped \\%', 'a \\% \\\\ b', 'a \\% \\tag{1} \\\\\nb \\tag{2}'],
+    ['a % after a line break', 'a \\\\% x\nb', 'a \\tag{1} \\\\\n% x\nb \\tag{2}'],
+    ['a % in a URL', '\\href{a%20b}{c} \\\\ d', '\\href{a%20b}{c} \\tag{1} \\\\\nd \\tag{2}'],
+    ['a % in \\verb', '\\verb|%| \\\\ d', '\\verb|%| \\tag{1} \\\\\nd \\tag{2}'],
+    ['a brace in a comment', 'a % {\n\\\\ b', 'a % {\n\\tag{1} \\\\\nb \\tag{2}'],
+  ])('%s', (_, body, expected) => {
+    expect(built(body)).toBe(expected);
+  });
+
+  test('ignores a commented-out \\nonumber, \\tag and \\label', () => {
+    const scan = rows('a % \\nonumber \\tag{A} \\label{eq-a}\n\\\\ b');
+    expect(scan.rows.map((row) => [row.nonumber, row.tag, row.labels])).toEqual([
+      [undefined, undefined, undefined],
+      [undefined, undefined, undefined],
+    ]);
+    // The label is removed, so that it does not come to label the whole block
+    expect(scan.labelsStripped).toBe(true);
+    expect(buildRowTex(scan)).not.toContain('\\label');
+  });
+
+  test("writes a commented row's label and separator on a new line", () => {
+    const scan = rows('a \\label{eq-a} % x\n\\\\ b');
+    scan.rows[0].label = 'eq-a';
+    expect(buildRowTex(scan, { injectLabels: true })).toContain('% x\n\\label{eq-a} \\\\\n');
+  });
+});
+
 function pageWithMath(values: string[]) {
   return u(
     'root',
