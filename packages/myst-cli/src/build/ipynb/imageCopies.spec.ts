@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writeIpynb } from 'myst-to-ipynb';
+import { selectAll } from 'unist-util-select';
+import { VFile } from 'vfile';
 import type { ISession } from '../../session/types.js';
 import { addWarningForFile } from '../../utils/addWarningForFile.js';
 import { copyReferencedImages, imageCopyName, planLocalImageCopies } from './index';
@@ -47,10 +50,11 @@ describe('planLocalImageCopies and copyReferencedImages', () => {
     type: 'root',
     children: urls.map((url) => ({ type: 'image', url }) as { type: string; url: string }),
   });
-  /** Plans the copies, then makes those that a notebook mentioning every url refers to */
+  /** Plans the copies, then makes those that a notebook writing every image refers to */
   const run = (mdast: any) => {
     const copies = planLocalImageCopies(session, mdast, sourceFile, filesFolder);
-    copyReferencedImages(session, sourceFile, copies, JSON.stringify(mdast));
+    const urls = selectAll('image', mdast).map((image: any) => image.url as string);
+    copyReferencedImages(session, sourceFile, copies, new Set(urls));
     return copies;
   };
 
@@ -166,9 +170,38 @@ describe('planLocalImageCopies and copyReferencedImages', () => {
       session,
       sourceFile,
       copies,
-      `![](attachment:plot.png) ![](${mdast.children[1].url})`,
+      new Set(['attachment:plot.png', mdast.children[1].url]),
     );
     expect(fs.readdirSync(filesFolder)).toEqual([`root-${md5('ROOT')}.png`]);
+  });
+
+  it('copies the images the myst writer writes, a figure placeholder included', () => {
+    fs.writeFileSync(path.join(project, 'pages', 'fig', 'still.png'), 'STILL');
+    const figure = {
+      type: 'container',
+      kind: 'figure',
+      children: [
+        { type: 'image', url: 'fig/plot.png' },
+        { type: 'image', url: 'fig/still.png', placeholder: true },
+      ],
+    };
+    const hidden = {
+      type: 'block',
+      visibility: 'hide',
+      children: [{ type: 'image', url: '/_static/root.png' }],
+    };
+    const mdast = { type: 'root', children: [{ type: 'block', children: [figure] }, hidden] };
+    const copies = planLocalImageCopies(session, mdast, sourceFile, filesFolder);
+    const imageUrls = new Set<string>();
+    writeIpynb(new VFile(), mdast as any, undefined, {
+      markdown: 'myst',
+      onImageUrl: (url) => imageUrls.add(url),
+    });
+    copyReferencedImages(session, sourceFile, copies, imageUrls);
+    expect(fs.readdirSync(filesFolder).sort()).toEqual([
+      `plot-${md5('PLOT')}.png`,
+      `still-${md5('STILL')}.png`,
+    ]);
   });
 
   it('leaves remote images and data URLs as they are, and copies nothing', () => {

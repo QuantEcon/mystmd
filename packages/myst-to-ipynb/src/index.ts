@@ -66,6 +66,11 @@ export interface IpynbOptions {
    * empty or blank string adds no cell.
    */
   header?: string;
+  /**
+   * Called with the url of each image the Markdown cells are written with, before any
+   * escaping. The header's images are not reported.
+   */
+  onImageUrl?: (url: string) => void;
 }
 
 /**
@@ -268,7 +273,10 @@ export function writeIpynb(
         attachments = embedImages(blockTree, options.images, options.imageData);
       }
       // An inline image's `data:` url would pad every cell of its table column to its length
-      const mdOpts = options?.images === 'inline' ? { tablePipeAlign: false } : undefined;
+      const mdOpts = {
+        tablePipeAlign: options?.images === 'inline' ? false : undefined,
+        onImageUrl: options?.onImageUrl,
+      };
       const md = writeMd(file, blockTree, undefined, mdOpts).result as string;
       const cleanMd = stripBlockMarkers(md);
       const cell: Record<string, any> = {

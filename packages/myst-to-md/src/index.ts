@@ -9,6 +9,7 @@ import { directiveHandlers, directiveValidators } from './directives.js';
 import { miscHandlers, miscValidators } from './misc.js';
 import { referenceHandlers } from './references.js';
 import { roleHandlers } from './roles.js';
+import type { ImageUrlOptions } from './types.js';
 import { addFrontmatter, runValidators, unsupportedHandlers } from './utils.js';
 import type { PageFrontmatter } from 'myst-frontmatter';
 
@@ -21,7 +22,7 @@ export type WriteMdOptions = {
    * an image with a `data:` url, then pads every cell of its column to its length.
    */
   tablePipeAlign?: boolean;
-};
+} & ImageUrlOptions;
 
 export function writeMd(
   file: VFile,
@@ -42,11 +43,13 @@ export function writeMd(
     ...TABLE_HANDLER_KEYS,
   ];
   const unsupported = unsupportedHandlers(node, handlerKeys, file);
-  const options: Options = {
+  const options: Options & ImageUrlOptions = {
     fences: true,
     rule: '-',
     // mdast-util-to-markdown@2 changed the default to 'one'; keep the previous output
     listItemIndent: 'tab',
+    // Kept on `state.options`, for the handlers that write an image
+    onImageUrl: opts?.onImageUrl,
     handlers: {
       ...handlers,
       ...unsupported,

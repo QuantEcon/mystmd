@@ -44,6 +44,18 @@ vi.mock('../../utils/ffmpeg.js', async (importOriginal) => ({
 
 const ADDRESS = 'https://example.org/build/';
 
+/** The image urls a page's notebook is written with */
+const writtenUrls = (mdast: any, markdown: 'commonmark' | 'myst' = 'commonmark') => {
+  const urls = new Set<string>();
+  // The myst writer may change the tree it is given
+  writeIpynb(new VFile(), structuredClone(mdast), undefined, {
+    markdown,
+    images: 'reference',
+    onImageUrl: (url) => urls.add(url),
+  });
+  return urls;
+};
+
 describe('images: site names the website copy of each image as the site build does', () => {
   let project: string;
   let sourceFile: string;
@@ -166,9 +178,9 @@ describe('pointImagesAtWebsite', () => {
   const run = (mdast: any) =>
     pointImagesAtWebsite(session, mdast, sourceFile, exportFolder, ADDRESS);
   /** Point the images at the website, then report those it has no copy of that the notebook refers to */
-  const runAndReport = (mdast: any, notebookOf = (node: any) => JSON.stringify(node)) => {
+  const runAndReport = (mdast: any, markdown?: 'commonmark' | 'myst') => {
     const notOnSite = run(mdast);
-    warnImagesNotOnSite(session, sourceFile, notOnSite, notebookOf(mdast));
+    warnImagesNotOnSite(session, sourceFile, notOnSite, writtenUrls(mdast, markdown));
     return notOnSite;
   };
 
@@ -285,14 +297,56 @@ describe('pointImagesAtWebsite', () => {
     expect(addWarningForFile).not.toHaveBeenCalled();
   });
 
-  it('does not report an image in a block the notebook leaves out (visibility hide or remove)', () => {
-    fs.mkdirSync(exportFolder);
-    fs.writeFileSync(path.join(exportFolder, 'made.png'), 'MADE');
-    const block = (url: string, visibility?: string) => ({
+  const block = (url: string, visibility?: string) => ({
+    type: 'block',
+    ...(visibility ? { visibility } : {}),
+    children: [{ type: 'paragraph', children: [{ type: 'image', url }] }],
+  });
+  /** The paths of the images reported as not on the website */
+  const reported = () =>
+    vi.mocked(addWarningForFile).mock.calls.map((call) => /image "(.*)":/.exec(call[2])?.[1]);
+  /** Put an image in the export folder only, where a site build doesn't look */
+  const madeByExport = (name: string) => {
+    fs.mkdirSync(exportFolder, { recursive: true });
+    fs.writeFileSync(path.join(exportFolder, name), name);
+  };
+
+  it.each(['commonmark', 'myst'] as const)(
+    'reports an image whose url %s Markdown escapes',
+    (markdown) => {
+      const names = ['made(1).png', 'a&b.png', 'x_[y]_.png', 'a b.png'];
+      names.forEach(madeByExport);
+      runAndReport({ type: 'root', children: names.map((name) => block(name)) }, markdown);
+      expect(reported()).toEqual(names);
+    },
+  );
+
+  it.each(['commonmark', 'myst'] as const)(
+    'reports a figure whose url and urlSource differ, in %s Markdown',
+    (markdown) => {
+      madeByExport('made.png');
+      const image = { type: 'image', url: 'other.png', urlSource: 'made.png' };
+      const figure = { type: 'container', kind: 'figure', children: [image] };
+      runAndReport({ type: 'root', children: [{ type: 'block', children: [figure] }] }, markdown);
+      expect(reported()).toEqual(['made.png']);
+    },
+  );
+
+  it('does not report a left out image whose url is part of a written one, or shown in code', () => {
+    ['plot.png', 'myplot.png', 'shown.png'].forEach(madeByExport);
+    const code = {
       type: 'block',
-      ...(visibility ? { visibility } : {}),
-      children: [{ type: 'paragraph', children: [{ type: 'image', url }] }],
+      children: [{ type: 'code', value: '![](shown.png)' }],
+    };
+    runAndReport({
+      type: 'root',
+      children: [block('myplot.png'), code, block('plot.png', 'hide'), block('shown.png', 'hide')],
     });
+    expect(reported()).toEqual(['myplot.png']);
+  });
+
+  it('does not report an image in a block the notebook leaves out (visibility hide or remove)', () => {
+    madeByExport('made.png');
     const mdast = {
       type: 'root',
       children: [
@@ -301,10 +355,7 @@ describe('pointImagesAtWebsite', () => {
         block('fig/my%20plot.png', 'remove'),
       ],
     };
-    const written = (node: any) =>
-      writeIpynb(new VFile(), node, undefined, { markdown: 'commonmark', images: 'reference' })
-        .result as string;
-    expect(runAndReport(mdast, written)).toHaveLength(3);
+    expect(runAndReport(mdast)).toHaveLength(3);
     expect(addWarningForFile).toHaveBeenCalledTimes(1);
     expect(addWarningForFile).toHaveBeenCalledWith(
       session,
@@ -344,8 +395,6 @@ describe('warnOutputImagesNotOnSite', () => {
       ],
     };
   };
-  const notebookOf = (mdast: any) => JSON.stringify(mdast);
-
   beforeEach(() => {
     session = { log: { debug: vi.fn() } } as unknown as ISession;
   });
@@ -356,7 +405,7 @@ describe('warnOutputImagesNotOnSite', () => {
 
   it('reports a small SVG, which a site build keeps in its page', () => {
     const mdast = figureOf({ 'image/svg+xml': '<svg/>' });
-    warnOutputImagesNotOnSite(session, 'page.md', mdast as any, notebookOf(mdast));
+    warnOutputImagesNotOnSite(session, 'page.md', mdast as any, writtenUrls(mdast));
     expect(addWarningForFile).toHaveBeenCalledTimes(1);
     expect(addWarningForFile).toHaveBeenCalledWith(
       session,
@@ -369,23 +418,23 @@ describe('warnOutputImagesNotOnSite', () => {
 
   it('reports an SVG of exactly 25000 characters, and not one longer', () => {
     const exact = figureOf({ 'image/svg+xml': 'x'.repeat(25000) });
-    warnOutputImagesNotOnSite(session, 'page.md', exact as any, notebookOf(exact));
+    warnOutputImagesNotOnSite(session, 'page.md', exact as any, writtenUrls(exact));
     expect(addWarningForFile).toHaveBeenCalledTimes(1);
     vi.mocked(addWarningForFile).mockReset();
     const longer = figureOf({ 'image/svg+xml': 'x'.repeat(25001) });
-    warnOutputImagesNotOnSite(session, 'page.md', longer as any, notebookOf(longer));
+    warnOutputImagesNotOnSite(session, 'page.md', longer as any, writtenUrls(longer));
     expect(addWarningForFile).not.toHaveBeenCalled();
   });
 
   it('does not report a PNG, which a site build always writes to a file', () => {
     const mdast = figureOf({ 'image/png': 'iVBORw0KGgo=', 'image/svg+xml': '<svg/>' });
-    warnOutputImagesNotOnSite(session, 'page.md', mdast as any, notebookOf(mdast));
+    warnOutputImagesNotOnSite(session, 'page.md', mdast as any, writtenUrls(mdast));
     expect(addWarningForFile).not.toHaveBeenCalled();
   });
 
   it('does not report an image the notebook does not refer to', () => {
     const mdast = figureOf({ 'image/svg+xml': '<svg/>' });
-    warnOutputImagesNotOnSite(session, 'page.md', mdast as any, '{}');
+    warnOutputImagesNotOnSite(session, 'page.md', mdast as any, new Set());
     expect(addWarningForFile).not.toHaveBeenCalled();
   });
 });
