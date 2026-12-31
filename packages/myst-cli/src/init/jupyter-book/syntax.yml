@@ -1347,6 +1347,55 @@ cases:
       ```{code-cell} ipython3
       c = 3
       ```
+  - title: Quoted tags containing commas keep their text when no-execute is removed
+    source: |
+      ```{code-cell} ipython3
+      :tags: [no-execute, "a, b"]
+
+      print("spaced")
+      ```
+
+      ```{code-cell} ipython3
+      :tags: [no-execute, "a,b"]
+
+      print("joined")
+      ```
+
+      ```{code-cell} ipython3
+      :tags: ["a,b", no-execute, 'c, d']
+
+      print("mixed")
+      ```
+
+      ```{code-cell} ipython3
+      :tags: no-execute, "a,b"
+
+      print("inline")
+      ```
+    result: |
+      ```{code-cell} ipython3
+      :tags: ["a, b"]
+
+      print("spaced")
+      ```
+
+      ```{code-cell} ipython3
+      :tags: ["a,b"]
+
+      print("joined")
+      ```
+
+      ```{code-cell} ipython3
+      :tags: ["a,b", 'c, d']
+
+      print("mixed")
+      ```
+
+      ```{code-cell} ipython3
+      :tags: "a,b"
+
+      print("inline")
+      ```
   - title: A code cell without the no-execute tag is left alone
     source: |
       ```{code-cell} ipython3
