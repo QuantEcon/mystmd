@@ -276,6 +276,19 @@ cases:
       Wow!{doc}`intro` and !{doc}`the intro <intro>`, but not \!{doc}`intro`.
     result: |
       Wow\![](./intro.md) and \![the intro](./intro.md), but not \![](./intro.md).
+  - title: '{doc} and {any} after a "]" are parted from it, so that no reference link is read'
+    context:
+      path: page.md
+      files: [page.md, intro.md]
+      labels: [eq]
+    source: |
+      See [1]{doc}`intro`, [@key]{doc}`the intro <intro>` and [1]{any}`eq`, but not \]{doc}`intro`.
+
+      [1]: https://example.com/data
+    result: |
+      See [1]&ZeroWidthSpace;[](./intro.md), [@key]&ZeroWidthSpace;[the intro](./intro.md) and [1]&ZeroWidthSpace;[](#eq), but not \][](./intro.md).
+
+      [1]: https://example.com/data
   - title: '{doc} text that ends in a backslash, or holds brackets, keeps the link whole'
     context:
       path: page.md
