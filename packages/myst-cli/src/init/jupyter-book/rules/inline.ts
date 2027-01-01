@@ -41,14 +41,19 @@ export function rewriteRoles(
       const line = segment.start + lineOfOffset(segment.text, role.start);
       const replacement = rewrite(role, line);
       if (replacement === undefined) continue;
-      const bang = role.start - 1;
-      if (
-        replacement.startsWith('[') &&
-        segment.text[bang] === '!' &&
-        !isEscaped(segment.text, bang)
-      ) {
+      // The character that a link's `[` would be read with, unless it is escaped
+      const prev = role.start - 1;
+      const joined =
+        replacement.startsWith('[') && !isEscaped(segment.text, prev)
+          ? segment.text[prev]
+          : undefined;
+      if (joined === '!') {
         // A link written after a `!` would be an image: the `!` is escaped
-        rewrites.push({ start: bang, end: role.end, replacement: `\\!${replacement}` });
+        rewrites.push({ start: prev, end: role.end, replacement: `\\!${replacement}` });
+      } else if (joined === ']') {
+        // `][` would be read as a reference link, or undo a `[@key]` citation
+        const parted = `&ZeroWidthSpace;${replacement}`;
+        rewrites.push({ start: role.start, end: role.end, replacement: parted });
       } else {
         rewrites.push({ start: role.start, end: role.end, replacement });
       }

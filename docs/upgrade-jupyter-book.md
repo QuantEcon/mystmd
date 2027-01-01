@@ -115,7 +115,7 @@ The rules run in the order below, each on the document as the rules before it le
 - * `no-execute-tag`
   * Removes the `no-execute` tag from a code cell's tags, and the `tags` option if it held only that tag.
 - * `doc-links`
-  * `` {doc}`page` `` becomes `[](./page.md)` and `` {doc}`text <page>` `` becomes `[text](./page.md)`. The target is resolved as Sphinx resolves it: relative to the page, or from the project root when it starts with `/`. Skips a target in another project (one with a `:`, for intersphinx). Fails on a target that is not a `.md` or `.ipynb` file of the project.
+  * `` {doc}`page` `` becomes `[](./page.md)` and `` {doc}`text <page>` `` becomes `[text](./page.md)`. The target is resolved as Sphinx resolves it: relative to the page, or from the project root when it starts with `/`. Skips a target in another project (one with a `:`, for intersphinx). Fails on a target that is not a `.md` or `.ipynb` file of the project. A link that would follow a `]` is written after `&ZeroWidthSpace;`, which shows nothing, so that the two are not read as one (also in `any-role`).
 - * `any-role`
   * `` {any}`label` `` becomes `[](#label)`, and `` {any}`text <label>` `` becomes `[text](#label)`. A label that a URL cannot hold as written (with a space or a parenthesis, say) becomes `{ref}` instead, and a document of the project becomes a link to its file. Skips a target whose prefix is in the intersphinx mapping (`python:str`), and a dotted Python name (`numpy.array`) when the project has an intersphinx mapping. Fails on any other target that is not a label or a document of the project.
 - * `label-links`
