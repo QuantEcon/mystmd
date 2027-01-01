@@ -89,7 +89,7 @@ The rules run in the order below, each on the document as the rules before it le
 - * Rule
   * What it does
 - * `unread-directive`
-  * Fails on a directive that another rule acts on but that cannot be read: one opened on the line of a list item, inside a blockquote, or never closed. Move its opening fence to a line of its own, or close it. Any other directive is left as it is.
+  * Fails on a directive that another rule acts on but that cannot be read: one opened on the line of a list item, inside a blockquote, never closed, or ended before its closing fence by a line indented less than its list item. Move its opening fence to a line of its own, close it, or indent that line. Any other directive is left as it is.
 - * `notebook-header`
   * Deletes a `{raw}` block holding the notebook logo header (an element with the id `qe-notebook-header`), with the blank line below it.
 - * `only`

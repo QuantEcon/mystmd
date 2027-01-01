@@ -3286,6 +3286,57 @@ cases:
         rule: glue-figure
         message: results.fig is not a figure made in this cell
   # unread-directive, on the directives these rules act on
+  - title: A less-indented line that ends a list item before the closing fence is named
+    source: |
+      # Page
+
+      - An item:
+        ```{only} html
+        The first line.
+       A line indented one space only.
+        ```
+    failures:
+      - line: 4
+        rule: unread-directive
+        message: '{only} ends at line 6, which is indented less than its list item'
+  - title: A closing fence indented less than its list item is named
+    source: |
+      - item
+        ````{only} html
+        Text.
+       ````
+    failures:
+      - line: 2
+        rule: unread-directive
+        message: '{only} ends at line 4, which is indented less than its list item'
+  - title: A less-indented line before a code block in a colon fence is named
+    source: |
+      1. item
+
+         :::{only} html
+      Less.
+         ```python
+         x = 1
+         ```
+         :::
+    failures:
+      - line: 3
+        rule: unread-directive
+        message: '{only} ends at line 4, which is indented less than its list item'
+  - title: A directive left open before the closing fence of its holder has no closing fence
+    source: |
+      ````{note}
+        ```{only} html
+        Text.
+      ````
+
+      ````
+      x
+      ````
+    failures:
+      - line: 2
+        rule: unread-directive
+        message: '{only} has no closing fence'
   - title: An {only} or a {prf:Theorem} in a blockquote fails, as rules act on them
     source: |
       > ```{only} html

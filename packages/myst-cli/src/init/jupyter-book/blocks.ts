@@ -95,6 +95,8 @@ export type UnreadDirective = {
   name: string;
   /** The options, as the parser reads them */
   options: Record<string, unknown>;
+  /** 0-based index of the less-indented line that ends its list item before its closing fence */
+  cut?: number;
 };
 
 function scanOptions(lines: string[], open: number, close: number) {
@@ -177,6 +179,27 @@ function indentWidth(prefix: string): number {
   let width = 0;
   for (const c of prefix) width = c === '\t' ? width + 4 - (width % 4) : width + 1;
   return width;
+}
+
+/**
+ * The line that ends a directive before its closing fence by being indented
+ * less than its list item, if one does
+ *
+ * The line follows the directive as the parser reads it (to `end`), and is
+ * indented less than the opening fence; a fence that would have closed the
+ * directive comes after it, within the block that holds the directive.
+ */
+function cutLine(lines: string[], blocks: Block[], open: number, end: number): number | undefined {
+  const [, indent, marker] = FENCE_OPEN.exec(lines[open]) ?? [];
+  const cut = end + 1;
+  if (marker === undefined || !lines[cut]?.trim()) return undefined;
+  if (indentWidth(/^\s*/.exec(lines[cut])![0]) >= indentWidth(indent)) return undefined;
+  const holders = blocks.filter((block) => block.open < open && open < block.close);
+  const to = Math.min(lines.length, ...holders.map((block) => block.close));
+  // The first fence of its kind, no shorter: one with an info string opens another block
+  const sameKind = new RegExp(`^\\s*\\${marker[0]}{${marker.length},}`);
+  const next = lines.slice(cut, to).find((line) => sameKind.test(line));
+  return next !== undefined && closingFence(marker).test(next) ? cut : undefined;
 }
 
 /**
@@ -349,7 +372,12 @@ export function scanDocument(lines: string[]): ScannedDocument {
   const opened = new Set(doc.blocks.map((block) => block.open));
   doc.unread = parsed.directives
     .filter(({ start }) => !opened.has(start) && !doc.code[start])
-    .map(({ start, name, options }) => ({ open: start, name, options }));
+    .map(({ start, end, name, options }) => ({
+      open: start,
+      name,
+      options,
+      cut: cutLine(lines, doc.blocks, start, end),
+    }));
   // MyST comments are not prose either (HTML comments are marked by scanRange)
   lines.forEach((line, index) => {
     if (!doc.code[index] && !doc.fence[index] && /^\s*%/.test(line)) doc.code[index] = true;
